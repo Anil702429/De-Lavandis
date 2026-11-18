@@ -1,26 +1,357 @@
 @import "tailwindcss";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * De Lavandis design tokens. Tailwind v4 reads these; there is no tailwind.config file.
+ * Champagne is decorative only (lines, small marks): it is too light for text on ivory.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-cormorant);
+
+  --color-ivory: #f3ede5;
+  --color-sand: #e4d8cc;
+  --color-espresso: #29221f;
+  --color-champagne: #b69a79;
+  --color-warm-white: #fcfaf7;
+
+  /* Derived: muted text and hairlines, tuned for contrast on ivory and warm white. */
+  --color-ink-muted: #645852;
+  --color-line: #d6c8b9;
+  --color-espresso-soft: #3a302c;
+  --color-danger: #9a3a2c;
+  --color-success: #3f6a4a;
+
+  /* Names that shadcn components expect. */
+  --color-background: var(--color-ivory);
+  --color-foreground: var(--color-espresso);
+  --color-primary: var(--color-espresso);
+  --color-primary-foreground: var(--color-warm-white);
+  --color-muted-foreground: var(--color-ink-muted);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-champagne);
+  --color-destructive: var(--color-danger);
+
+  --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  *,
+  ::before,
+  ::after {
+    @apply border-line;
+  }
+  html {
+    @apply bg-ivory font-sans text-espresso antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+  ::selection {
+    background: var(--color-sand);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-champagne);
+    outline-offset: 3px;
+  }
+  /* Below 16px, iOS Safari zooms the page when a field gets focus. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12;
+  }
+  .section-y {
+    @apply py-20 md:py-32;
+  }
+
+  /* Type scale: Cormorant for display, Inter for everything a person reads or taps. */
+  .display-xl {
+    @apply font-display font-light;
+    font-size: clamp(3.25rem, 9vw, 8.5rem);
+    line-height: 0.92;
+    letter-spacing: -0.025em;
+  }
+  .display-lg {
+    @apply font-display font-light;
+    font-size: clamp(2.5rem, 5.5vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .display-md {
+    @apply font-display font-light;
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+  }
+  .title {
+    @apply font-display font-normal;
+    font-size: 1.625rem;
+    line-height: 1.2;
+  }
+  .lede {
+    @apply text-ink-muted;
+    font-size: clamp(1.0625rem, 1.4vw, 1.1875rem);
+    line-height: 1.75;
+  }
+  /* Figures that must read at a glance. Cormorant only has old-style figures, so numbers
+     that matter (prices, dates, counts) are set in light Inter instead. */
+  .figure {
+    @apply font-sans font-light tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .meta {
+    @apply text-sm text-ink-muted;
+  }
+  /* A small label that names what follows: a category, a field, a section. */
+  .label-sm {
+    @apply text-[0.8125rem] font-medium tracking-[0.04em] text-ink-muted;
+  }
+
+  /* Text link with a hairline that draws in on hover. */
+  .link-line {
+    @apply relative inline-flex min-h-11 items-center gap-2 font-medium;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 calc(100% - 10px);
+    background-repeat: no-repeat;
+    transition: background-size 0.35s var(--ease-soft);
+  }
+  .link-line:hover,
+  .link-line:focus-visible {
+    background-size: 100% 1px;
+  }
+
+  /* The salon-mirror arch: the one recurring shape in the brand. */
+  .arch {
+    border-radius: 9999px 9999px 0 0;
+    overflow: hidden;
+  }
+
+  /* Arrows inside text links nudge forward on hover. */
+  .link-line svg {
+    transition: transform 0.35s var(--ease-soft);
+  }
+  .link-line:hover svg,
+  .link-line:focus-visible svg {
+    transform: translateX(3px);
+  }
+}
+
+/* =====================================================================================
+ * Motion system
+ *
+ * One vocabulary, used everywhere:
+ *   .enter / .enter-headline / .enter-image   load-time entrances (hero, page intros)
+ *   [data-reveal] / [data-reveal="image"]     scroll reveals, run by MotionController
+ *   .img-hover                                image zoom inside a `.group` on hover
+ *   .pop, .fade-swap, .rise                   feedback when something is chosen or changes
+ *   .motion-dialog                            open and close for the menu and photo viewer
+ * Stagger with the --i custom property (0, 1, 2...), via lib/motion.ts.
+ * Only opacity, transform and clip-path animate. Everything stops for reduced motion.
+ * ===================================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 180ms;
+  --dur-base: 450ms;
+  --dur-slow: 900ms;
+  --stagger: 90ms;
+}
+
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes headline-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    /* Negative insets leave room for Cormorant's long descenders. */
+    clip-path: inset(-20% -5% -30% -5%);
+  }
+}
+@keyframes image-reveal {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes image-settle {
+  from {
+    transform: scale(1.14);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--length, 1);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Load-time entrances ------------------------------------------------------------ */
+.enter {
+  animation: enter-up var(--dur-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger) + 60ms);
+}
+.enter-headline {
+  animation: headline-reveal 1.15s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger) + 60ms);
+}
+.enter-image {
+  animation: image-reveal 1.3s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger) + 120ms);
+}
+.enter-image img {
+  animation: image-settle 1.8s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger) + 120ms);
+}
+
+/* Each page fades in on arrival; see app/(site)/template.tsx. Opacity only, so sticky
+   elements inside keep working. */
+.page-enter {
+  animation: fade-in var(--dur-base) var(--ease-soft) both;
+}
+
+/* Scroll reveals -------------------------------------------------------------------
+   Hidden only when data-motion="on" is set on <html>, which happens in a tiny inline
+   script, so without JavaScript or with reduced motion everything simply shows. */
+[data-motion="on"] [data-reveal]:not([data-revealed]) {
+  opacity: 0;
+  transform: translateY(28px);
+}
+[data-motion="on"] [data-reveal="image"]:not([data-revealed]) {
+  transform: none;
+  clip-path: inset(0 0 14% 0);
+}
+[data-motion="on"] [data-reveal="image"]:not([data-revealed]) img {
+  transform: scale(1.08);
+}
+[data-reveal] {
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out),
+    clip-path 1.1s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--stagger));
+}
+[data-reveal="image"] img {
+  transition: transform 1.4s var(--ease-out);
+}
+
+/* Hover zoom for images; the .group wrapper defines what triggers it. */
+.img-hover {
+  transition: transform 0.9s var(--ease-soft);
+}
+.group:hover .img-hover {
+  transform: scale(1.035);
+}
+
+/* Feedback -------------------------------------------------------------------------- */
+.pop {
+  animation: pop 0.38s var(--ease-out) both;
+}
+.fade-swap {
+  animation: fade-in var(--dur-base) var(--ease-soft) both;
+}
+.rise {
+  animation: enter-up var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+.draw {
+  stroke-dasharray: var(--length, 1);
+  animation: draw 0.9s var(--ease-out) both;
+  animation-delay: var(--delay, 0s);
+}
+
+/* Dialogs: fade and settle in, and fade out again, using native <dialog>.
+   Browsers without @starting-style simply open and close without the animation. */
+.motion-dialog {
+  opacity: 0;
+  transform: translateY(-10px);
+  /* A short fade keeps page content from showing through; the staggered contents
+     carry the rest of the motion. */
+  transition:
+    opacity 220ms var(--ease-soft),
+    transform var(--dur-base) var(--ease-out),
+    overlay var(--dur-base) allow-discrete,
+    display var(--dur-base) allow-discrete;
+}
+.motion-dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .motion-dialog[open] {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.motion-dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--dur-base) var(--ease-soft),
+    overlay var(--dur-base) allow-discrete,
+    display var(--dur-base) allow-discrete;
+}
+.motion-dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .motion-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+.motion-dialog[open] .dialog-stagger > * {
+  animation: enter-up 0.6s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 55ms + 120ms);
+}
+
+/* Reduced motion: no movement anywhere. Content appears in its final state. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
 }

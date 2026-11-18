@@ -1,0 +1,98 @@
+"use client";
+
+import { CalendarPlus } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import type { Confirmation } from "@/app/(site)/book/actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { addDays, formatDateLong, formatTime } from "@/lib/booking";
+import { brand } from "@/lib/content";
+import { stagger } from "@/lib/motion";
+import { formatDuration, formatNpr } from "@/lib/services";
+
+// Nepal is UTC+05:45 all year (no daylight saving), so the conversion is fixed.
+function toUtcStamp(date: string, time: string, plusMinutes = 0) {
+  const [h, m] = time.split(":").map(Number);
+  let minutes = h * 60 + m + plusMinutes - (5 * 60 + 45);
+  let day = date;
+  while (minutes < 0) { minutes += 1440; day = addDays(day, -1); }
+  while (minutes >= 1440) { minutes -= 1440; day = addDays(day, 1); }
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(minutes % 60).padStart(2, "0");
+  return `${day.replaceAll("-", "")}T${hh}${mm}00Z`;
+}
+
+function downloadCalendarFile(c: Confirmation) {
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//De Lavandis//Booking//EN",
+    "BEGIN:VEVENT",
+    `UID:${c.reference}@delavandis`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    `DTSTART:${toUtcStamp(c.date, c.time)}`,
+    `DTEND:${toUtcStamp(c.date, c.time, c.duration_min)}`,
+    `SUMMARY:${c.service_name} at ${brand.name}`,
+    `LOCATION:${brand.addressOneLine.replaceAll(",", "\\,")}`,
+    `DESCRIPTION:Booking reference ${c.reference}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `de-lavandis-${c.reference}.ics`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function BookingConfirmation({ confirmation: c }: { confirmation: Confirmation }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+
+  return (
+    <section className="container-x pt-16 pb-28 md:pt-24" aria-live="polite">
+      {/* A champagne ring and tick draw themselves in, then the confirmation settles. */}
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="size-16 text-champagne">
+        <circle cx="32" cy="32" r="30" stroke="currentColor" strokeWidth="1.25" pathLength={1} className="draw" style={{ "--length": 1 } as React.CSSProperties} />
+        <path d="M20 33 L28.5 41 L45 24" stroke="#29221f" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="draw" style={{ "--length": 1, "--delay": "0.55s" } as React.CSSProperties} />
+      </svg>
+      <p className="label-sm enter mt-8" style={stagger(2)}>Booking reference {c.reference}</p>
+      <h1 ref={heading} tabIndex={-1} className="display-xl enter-headline mt-6 max-w-[12ch] outline-none" style={stagger(3)}>
+        You&apos;re booked.
+      </h1>
+      <p className="lede enter mt-8 max-w-[46ch]" style={stagger(5)}>
+        We look forward to seeing you. Please arrive a few minutes early, and quote your
+        reference if you need to change anything.
+      </p>
+
+      {/* One piece: the hairline grid behind the cells must never show on its own. */}
+      <dl className="enter mt-14 grid max-w-3xl gap-px border border-line bg-line sm:grid-cols-2" style={stagger(6)}>
+        {[
+          ["Treatment", c.service_name],
+          ["When", `${formatDateLong(c.date)}, ${formatTime(c.time)}`],
+          ["Length", formatDuration(c.duration_min)],
+          ["Price", `${formatNpr(c.price_npr)}, paid at the salon`],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-warm-white p-6">
+            <dt className="meta">{label}</dt>
+            <dd className="mt-1 text-lg">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="enter mt-10 flex flex-wrap gap-4" style={stagger(8)}>
+        <Button variant="outline" onClick={() => downloadCalendarFile(c)}>
+          <CalendarPlus className="size-4" strokeWidth={1.5} aria-hidden="true" />
+          Add to calendar
+        </Button>
+        <a href={brand.mapsUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
+          Directions
+        </a>
+        <Link href="/" className={buttonVariants({ variant: "quiet" })}>
+          Back to home
+        </Link>
+      </div>
+    </section>
+  );
+}
