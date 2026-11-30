@@ -1,18 +1,31 @@
 "use server";
 
 import { z } from "zod";
-import { BOOKING_ERRORS, bookingRequestSchema } from "@/lib/booking";
-import { getPublicClient } from "@/lib/supabase/public";
+import { BOOKING_ERRORS, bookingRequestSchema, serviceIdsSchema } from "@/lib/booking";
+import { getPublicDb } from "@/lib/db";
 
 export type SlotsResult = { ok: true; slots: string[] } | { ok: false; message: string };
 
-export type Confirmation = {
-  reference: string;
+/** One service in a confirmed booking, with the specialist the database assigned. */
+export type ConfirmedService = {
+  service_id: string;
   service_name: string;
-  date: string;
-  time: string;
+  staff_name: string;
+  start: string; // "HH:MM"
+  end: string; // "HH:MM"
   duration_min: number;
   price_npr: number;
+};
+
+export type Confirmation = {
+  reference: string;
+  service_name: string; // all services, joined with " + "
+  date: string;
+  time: string; // start of the first service
+  end_time: string; // end of the last service
+  duration_min: number; // total
+  price_npr: number; // total
+  items: ConfirmedService[];
 };
 
 export type BookingResult =
@@ -22,32 +35,36 @@ export type BookingResult =
 const NOT_CONNECTED = "Online booking isn't connected yet. Please call the salon.";
 
 const slotsInput = z.object({
-  serviceId: z.string().min(1).max(80),
+  serviceIds: serviceIdsSchema,
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-/** Free start times for a service on a date, computed by the database from staff schedules. */
-export async function getAvailableSlots(serviceId: string, date: string): Promise<SlotsResult> {
-  const parsed = slotsInput.safeParse({ serviceId, date });
-  if (!parsed.success) return { ok: false, message: "Choose a service and a date." };
+/**
+ * Start times at which every chosen service, one after another, can be given a
+ * qualified, free specialist. Computed by the database for the whole sequence.
+ */
+export async function getAvailableSlots(serviceIds: string[], date: string): Promise<SlotsResult> {
+  const parsed = slotsInput.safeParse({ serviceIds, date });
+  if (!parsed.success) return { ok: false, message: "Choose your treatments and a date." };
 
-  const supabase = getPublicClient();
-  if (!supabase) return { ok: false, message: NOT_CONNECTED };
+  const db = getPublicDb();
+  if (!db) return { ok: false, message: NOT_CONNECTED };
 
-  const { data, error } = await supabase.rpc("available_slots", {
-    p_service_id: parsed.data.serviceId,
-    p_date: parsed.data.date,
-  });
+  const { data, error } = await db.query<{ slot_time: string }>(
+    "select slot_time from available_slots_multi($1::text[], $2::date)",
+    [parsed.data.serviceIds, parsed.data.date],
+  );
   if (error) {
     console.error("Could not load availability:", error.message);
     return { ok: false, message: "Availability couldn't load. Try again in a moment." };
   }
-  return { ok: true, slots: (data as { slot_time: string }[]).map((row) => row.slot_time) };
+  return { ok: true, slots: data.map((row) => row.slot_time) };
 }
 
 /**
- * Reserves the slot. The database function re-checks everything, takes a lock for the
- * date, assigns a free specialist and inserts the appointment in one transaction.
+ * Reserves the whole booking. The database function re-checks everything, takes the
+ * lock for the date, assigns a specialist to each service in turn and inserts the
+ * booking and its services in one transaction: all of it, or none of it.
  */
 export async function bookAppointment(input: unknown): Promise<BookingResult> {
   const parsed = bookingRequestSchema.safeParse(input);
@@ -55,16 +72,19 @@ export async function bookAppointment(input: unknown): Promise<BookingResult> {
     return { ok: false, code: "invalid_details", message: parsed.error.issues[0].message };
   }
 
-  const supabase = getPublicClient();
-  if (!supabase) return { ok: false, code: "not_connected", message: NOT_CONNECTED };
+  const db = getPublicDb();
+  if (!db) return { ok: false, code: "not_connected", message: NOT_CONNECTED };
 
-  const { data, error } = await supabase.rpc("book_appointment", {
-    p_service_id: parsed.data.service_id,
-    p_date: parsed.data.date,
-    p_time: parsed.data.time,
-    p_name: parsed.data.customer_name,
-    p_phone: parsed.data.customer_phone,
-  });
+  const { data, error } = await db.query<{ result: Confirmation }>(
+    "select book_appointment_multi($1::text[], $2::date, $3::text, $4::text, $5::text) as result",
+    [
+      parsed.data.service_ids,
+      parsed.data.date,
+      parsed.data.time,
+      parsed.data.customer_name,
+      parsed.data.customer_phone,
+    ],
+  );
 
   if (error) {
     const code = error.message in BOOKING_ERRORS ? error.message : "unknown";
@@ -75,5 +95,5 @@ export async function bookAppointment(input: unknown): Promise<BookingResult> {
       message: BOOKING_ERRORS[code] ?? "The booking didn't go through. Please try again.",
     };
   }
-  return { ok: true, confirmation: data as Confirmation };
+  return { ok: true, confirmation: data[0].result };
 }

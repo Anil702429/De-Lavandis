@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { bookingRequestSchema, nowInNepal, type BookingRequest } from "@/lib/booking";
+import { bookingRequestSchema, MAX_SERVICES, nowInNepal, type BookingRequest } from "@/lib/booking";
 import type { Service } from "@/lib/services";
 import { stagger } from "@/lib/motion";
 import { BookingConfirmation } from "./booking-confirmation";
@@ -51,23 +51,36 @@ export function BookingFlow({
   } = useForm<BookingRequest>({
     resolver: zodResolver(bookingRequestSchema),
     defaultValues: {
-      service_id: initialServiceId ?? "",
+      service_ids: initialServiceId ? [initialServiceId] : [],
       date: today,
       time: "",
       customer_name: "",
       customer_phone: "",
     },
   });
-  const [serviceId, date, time] = useWatch({ control, name: ["service_id", "date", "time"] });
-  const service = services.find((s) => s.id === serviceId) ?? null;
+  const [serviceIds, date, time] = useWatch({ control, name: ["service_ids", "date", "time"] });
+  // Chosen services in the order they'll be performed.
+  const chosen = serviceIds
+    .map((id) => services.find((s) => s.id === id))
+    .filter((s): s is Service => !!s);
+  // A stable key, so availability refetches only when the list or its order changes.
+  const sequenceKey = serviceIds.join(",");
+
+  const setServices = (next: string[]) => {
+    setNotice(null);
+    setValue("service_ids", next, { shouldValidate: true });
+  };
+  const toggleService = (id: string) =>
+    setServices(serviceIds.includes(id) ? serviceIds.filter((x) => x !== id) : [...serviceIds, id]);
 
   const loadSlots = useCallback(
     (keepTime: boolean) => {
-      if (!serviceId || !date) return;
+      const ids = sequenceKey ? sequenceKey.split(",") : [];
+      if (ids.length === 0 || !date) return;
       setSlots({ state: "loading" });
       startLoading(async () => {
         try {
-          const result = await getAvailableSlots(serviceId, date);
+          const result = await getAvailableSlots(ids, date);
           if (!result.ok) {
             setSlots({ state: "error", message: result.message });
             return;
@@ -81,10 +94,10 @@ export function BookingFlow({
     },
     // `time` is read for the keep-time check only; changing it must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [serviceId, date, setValue],
+    [sequenceKey, date, setValue],
   );
 
-  // Fetch whenever the service or date changes.
+  // Fetch whenever the services, their order or the date change.
   useEffect(() => loadSlots(false), [loadSlots]);
 
   // Refresh when the visitor comes back to the tab, so the times shown stay current.
@@ -120,21 +133,14 @@ export function BookingFlow({
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="container-x pt-12 pb-24 md:pt-20 md:pb-32">
       <h1 className="display-xl enter-headline max-w-[12ch]" style={stagger(0)}>Book an appointment</h1>
       <p className="lede enter mt-6 max-w-[48ch]" style={stagger(2)}>
-        Choose a treatment and a time. Your appointment is confirmed straight away, and a
-        specialist is reserved for you.
+        Choose one or more treatments and a time. Your appointment is confirmed straight
+        away, and a specialist is reserved for each treatment.
       </p>
 
       <div className="mt-14 grid gap-12 lg:grid-cols-12 lg:gap-16">
         <div className="min-w-0 space-y-14 lg:col-span-8">
-          <Step number={1} title="Treatment" error={errors.service_id?.message}>
-            <ServicePicker
-              services={services}
-              value={serviceId}
-              onChange={(id) => {
-                setNotice(null);
-                setValue("service_id", id, { shouldValidate: true });
-              }}
-            />
+          <Step number={1} title="Treatments" error={errors.service_ids?.message ?? errors.service_ids?.root?.message}>
+            <ServicePicker services={services} value={serviceIds} max={MAX_SERVICES} onToggle={toggleService} />
           </Step>
 
           <Step number={2} title="Date and time" id="step-time" error={errors.date?.message ?? errors.time?.message}>
@@ -149,7 +155,7 @@ export function BookingFlow({
             />
             <div className="mt-8">
               <TimePicker
-                hasService={!!service}
+                hasService={chosen.length > 0}
                 slots={slots}
                 value={time}
                 onChange={(t) => setValue("time", t, { shouldValidate: true })}
@@ -192,7 +198,12 @@ export function BookingFlow({
 
         <aside className="enter lg:col-span-4" style={stagger(4)}>
           <div className="lg:sticky lg:top-28">
-            <BookingSummary service={service} date={date} time={time} />
+            <BookingSummary
+              services={chosen}
+              date={date}
+              time={time}
+              onRemove={(id) => setServices(serviceIds.filter((x) => x !== id))}
+            />
             {notice && (
               <p role="alert" className="rise mt-6 border-l-2 border-danger pl-4 text-danger">
                 {notice}

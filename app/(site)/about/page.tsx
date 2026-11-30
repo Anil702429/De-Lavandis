@@ -3,9 +3,10 @@ import Image from "next/image";
 import { ArchImage } from "@/components/site/arch-image";
 import { BookBand } from "@/components/site/book-band";
 import { PageIntro } from "@/components/site/page-intro";
+import { getServices, getSettings } from "@/lib/public-data";
 import { brand, images } from "@/lib/content";
-import { getServices, groupByCategory } from "@/lib/services";
-import { formatOpeningHours, getSettings } from "@/lib/settings";
+import { groupByCategory } from "@/lib/services";
+import { formatOpeningHours } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "About",

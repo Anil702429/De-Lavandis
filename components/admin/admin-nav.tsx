@@ -18,7 +18,8 @@ export function AdminNav() {
 
   return (
     <nav aria-label="Dashboard">
-      <ul className="flex gap-1 overflow-x-auto lg:flex-col">
+      {/* Phones: all five tabs in one row, icon above label, nothing hidden off-screen. */}
+      <ul className="grid grid-cols-5 gap-1 lg:flex lg:flex-col">
         {items.map(({ href, label, icon: Icon }) => {
           const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
           return (
@@ -27,7 +28,8 @@ export function AdminNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-[0.9375rem] whitespace-nowrap transition-colors duration-200",
+                  "flex min-h-14 flex-col items-center justify-center gap-1 rounded-[2px] px-1 text-[0.75rem] whitespace-nowrap transition-colors duration-200",
+                  "sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3 sm:text-[0.9375rem] lg:justify-start lg:gap-3",
                   active ? "bg-espresso text-warm-white" : "text-espresso hover:bg-espresso/[0.06]",
                 )}
               >

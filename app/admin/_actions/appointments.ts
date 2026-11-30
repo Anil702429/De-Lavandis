@@ -17,11 +17,10 @@ export async function setAppointmentStatus(
     .safeParse({ id, status });
   if (!parsed.success) return failure("That booking couldn't be updated.");
 
-  const { data, error } = await gate
-    .from("appointments")
-    .update({ status: parsed.data.status })
-    .eq("id", parsed.data.id)
-    .select("id");
+  const { data, error } = await gate.query(
+    "update appointments set status = $1 where id = $2 returning id",
+    [parsed.data.status, parsed.data.id],
+  );
 
   if (error) {
     // Restoring a cancelled booking can collide with one made since.

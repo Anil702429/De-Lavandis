@@ -1,7 +1,7 @@
 import { MotionController } from "@/components/motion/motion-controller";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
-import { getSettings } from "@/lib/settings";
+import { getSettings } from "@/lib/public-data";
 
 export default async function SiteLayout({
   children,

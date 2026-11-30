@@ -1,5 +1,3 @@
-import { getPublicClient } from "./supabase/public";
-
 export type Service = {
   id: string;
   name: string;
@@ -18,8 +16,8 @@ export const CATEGORY_INTROS: Record<string, string> = {
   Spa: "Full-body treatments to slow down and recover.",
 };
 
-// Mirrors the seed rows in supabase/schema.sql, used only if Supabase can't be reached.
-const fallbackServices: Service[] = [
+// Mirrors the seed rows in database/schema.sql, used only if the database can't be reached.
+export const fallbackServices: Service[] = [
   { id: "haircut", name: "Haircut", category: "Hair", price_npr: 500, duration_min: 30, description: "Precision cuts for all hair types, styled to your preference." },
   { id: "facial", name: "Facial", category: "Skin", price_npr: 1500, duration_min: 60, description: "Deep cleansing, exfoliation and hydration for a glowing complexion." },
   { id: "face-waxing", name: "Face Waxing", category: "Skin", price_npr: 800, duration_min: 30, description: "Smooth, gentle waxing finished with soothing aftercare." },
@@ -27,24 +25,6 @@ const fallbackServices: Service[] = [
   { id: "spa-body-massage", name: "Spa / Body Massage", category: "Spa", price_npr: 2000, duration_min: 60, description: "A relaxing full-body massage with essential oils." },
 ];
 
-/** Active services, in the owner's chosen order. */
-export async function getServices(): Promise<Service[]> {
-  const supabase = getPublicClient();
-  if (!supabase) return fallbackServices;
-
-  const { data, error } = await supabase
-    .from("services")
-    .select("id, name, category, description, price_npr, duration_min")
-    .eq("active", true)
-    .order("sort_order")
-    .order("name");
-
-  if (error) {
-    console.error("Could not load services:", error.message);
-    return fallbackServices;
-  }
-  return data;
-}
 
 export function groupByCategory<T extends { category: string | null }>(services: T[]) {
   const groups = new Map<string, T[]>();

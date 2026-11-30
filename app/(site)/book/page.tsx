@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { BookingFlow } from "@/components/booking/booking-flow";
+import { getServices, getSettings } from "@/lib/public-data";
 import { telHref } from "@/lib/phone";
-import { getServices } from "@/lib/services";
-import { getSettings } from "@/lib/settings";
-import { getPublicClient } from "@/lib/supabase/public";
+import { getPublicDb } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Book an appointment",
@@ -24,7 +23,7 @@ export default async function BookPage({
     getSettings(),
   ]);
 
-  const unavailable = !getPublicClient()
+  const unavailable = !getPublicDb()
     ? "Online booking isn't connected yet."
     : !settings.accepting_bookings
       ? "We aren't taking online bookings right now."

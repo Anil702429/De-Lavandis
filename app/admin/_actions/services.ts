@@ -36,11 +36,12 @@ export async function addService(input: ServiceInput): Promise<ActionResult> {
   const parsed = serviceSchema.safeParse(input);
   if (!parsed.success) return failure(parsed.error.issues[0].message);
 
-  const { error } = await gate.from("services").insert({
-    id: slugify(parsed.data.name),
-    ...parsed.data,
-    description: parsed.data.description || null,
-  });
+  const d = parsed.data;
+  const { error } = await gate.query(
+    `insert into services (id, name, category, description, price_npr, duration_min)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [slugify(d.name), d.name, d.category, d.description || null, d.price_npr, d.duration_min],
+  );
   if (error) {
     console.error("Could not add service:", error.message);
     return failure(error.code === "23505" ? "A service with that name already exists." : SAVE_FAILED);
@@ -55,11 +56,14 @@ export async function updateService(id: string, input: ServiceInput): Promise<Ac
   const parsed = serviceSchema.safeParse(input);
   if (!parsed.success) return failure(parsed.error.issues[0].message);
 
-  const { data, error } = await gate
-    .from("services")
-    .update({ ...parsed.data, description: parsed.data.description || null })
-    .eq("id", id)
-    .select("id");
+  const d = parsed.data;
+  const { data, error } = await gate.query(
+    `update services
+        set name = $1, category = $2, description = $3, price_npr = $4, duration_min = $5
+      where id = $6
+      returning id`,
+    [d.name, d.category, d.description || null, d.price_npr, d.duration_min, id],
+  );
   if (error || !data?.length) {
     if (error) console.error("Could not update service:", error.message);
     return failure(SAVE_FAILED);
@@ -72,11 +76,10 @@ export async function setServiceActive(id: string, active: boolean): Promise<Act
   const gate = await openGate();
   if (isFailure(gate)) return gate;
 
-  const { data, error } = await gate
-    .from("services")
-    .update({ active: active === true })
-    .eq("id", id)
-    .select("id");
+  const { data, error } = await gate.query("update services set active = $1 where id = $2 returning id", [
+    active === true,
+    id,
+  ]);
   if (error || !data?.length) {
     if (error) console.error("Could not update service:", error.message);
     return failure(SAVE_FAILED);

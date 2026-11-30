@@ -19,11 +19,30 @@ const settingsSchema = z
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
 
-async function save(values: Record<string, unknown>): Promise<ActionResult> {
+// Columns the dashboard may change. Only these names can ever reach the SQL text.
+const EDITABLE = [
+  "salon_name",
+  "tagline",
+  "phone",
+  "open_time",
+  "close_time",
+  "slot_interval_min",
+  "booking_window_days",
+  "accepting_bookings",
+] as const;
+type Editable = (typeof EDITABLE)[number];
+
+async function save(values: Partial<Record<Editable, unknown>>): Promise<ActionResult> {
   const gate = await openGate();
   if (isFailure(gate)) return gate;
 
-  const { data, error } = await gate.from("settings").update(values).eq("id", 1).select("id");
+  const columns = EDITABLE.filter((column) => column in values);
+  if (columns.length === 0) return failure(SAVE_FAILED);
+  const assignments = columns.map((column, i) => `${column} = $${i + 1}`).join(", ");
+  const { data, error } = await gate.query(
+    `update settings set ${assignments} where id = 1 returning id`,
+    columns.map((column) => values[column]),
+  );
   if (error || !data?.length) {
     if (error) console.error("Could not save settings:", error.message);
     return failure(SAVE_FAILED);

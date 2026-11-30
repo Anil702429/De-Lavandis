@@ -80,6 +80,13 @@ export function formatTime(time: string) {
   return `${hour12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
+/** "HH:MM" plus some minutes, as "HH:MM" (same day; bookings never cross midnight). */
+export function addMinutes(time: string, minutes: number) {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + minutes;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 /** A stored timestamp, expressed as the salon's local date and time. */
 export function toNepal(iso: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -112,8 +119,18 @@ export const customerSchema = z.object({
     .regex(PHONE_PATTERN, "Enter a valid phone number"),
 });
 
+/** Most services one booking can hold. The database enforces the same limit. */
+export const MAX_SERVICES = 5;
+
+/** Service ids in the order they'll be performed: at least one, no repeats. */
+export const serviceIdsSchema = z
+  .array(z.string().min(1).max(80))
+  .min(1, "Choose at least one treatment")
+  .max(MAX_SERVICES, `Choose up to ${MAX_SERVICES} treatments`)
+  .refine((ids) => new Set(ids).size === ids.length, "Each treatment can be chosen once");
+
 export const bookingRequestSchema = customerSchema.extend({
-  service_id: z.string().min(1, "Choose a service"),
+  service_ids: serviceIdsSchema,
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
   time: z.string().regex(/^\d{2}:\d{2}$/, "Choose a time"),
 });

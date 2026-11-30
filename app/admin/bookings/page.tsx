@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Bookings" };
 
 const VIEWS = {
-  upcoming: { label: "Upcoming", empty: "No upcoming bookings." },
-  today: { label: "Today", empty: "Nothing booked for today." },
-  past: { label: "Past 30 days", empty: "No bookings in the past 30 days." },
+  upcoming: { label: "Upcoming", empty: "No upcoming bookings.", span: "in the next 90 days" },
+  today: { label: "Today", empty: "Nothing booked for today.", span: "today" },
+  past: { label: "Past 30 days", empty: "No bookings in the past 30 days.", span: "in the past 30 days" },
 } as const;
 type View = keyof typeof VIEWS;
 
@@ -83,7 +83,17 @@ export default async function BookingsPage({
       </div>
 
       {appointments ? (
-        <AppointmentsTable appointments={appointments} emptyText={VIEWS[view].empty} />
+        <>
+          <AppointmentsTable
+            appointments={appointments}
+            emptyText={status ? `No ${STATUS_LABELS[status].toLowerCase()} bookings ${VIEWS[view].span}.` : VIEWS[view].empty}
+          />
+          {status && appointments.length === 0 && (
+            <p className="mt-4 text-center">
+              <Link href={href({ status: null })} className="link-line text-sm">Show all statuses</Link>
+            </p>
+          )}
+        </>
       ) : (
         <LoadError />
       )}

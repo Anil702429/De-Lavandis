@@ -1,5 +1,4 @@
 import { formatTime } from "./booking";
-import { getPublicClient } from "./supabase/public";
 
 export type SalonSettings = {
   salon_name: string;
@@ -35,20 +34,6 @@ export function normalizeSettings(row: SalonSettings): SalonSettings {
   };
 }
 
-/** Public pages still render with the defaults if Supabase can't be reached. */
-export async function getSettings(): Promise<SalonSettings> {
-  const supabase = getPublicClient();
-  if (!supabase) return defaultSettings;
-
-  const { data, error } = await supabase
-    .from("settings")
-    .select(SETTINGS_COLUMNS)
-    .eq("id", 1)
-    .maybeSingle();
-
-  if (error) console.error("Could not load settings:", error.message);
-  return data ? normalizeSettings(data as SalonSettings) : defaultSettings;
-}
 
 export function formatOpeningHours(settings: SalonSettings) {
   return `${formatTime(settings.open_time)} – ${formatTime(settings.close_time)}`;

@@ -31,7 +31,10 @@ export async function addStaff(input: { name: string; role: string }): Promise<A
   const parsed = personSchema.safeParse(input);
   if (!parsed.success) return failure(parsed.error.issues[0].message);
 
-  const { error } = await gate.from("staff").insert(parsed.data);
+  const { error } = await gate.query("insert into staff (name, role) values ($1, $2)", [
+    parsed.data.name,
+    parsed.data.role,
+  ]);
   if (error) {
     console.error("Could not add staff:", error.message);
     return failure(SAVE_FAILED);
@@ -51,7 +54,10 @@ export async function updateStaff(
     return failure(parsed.success ? SAVE_FAILED : parsed.error.issues[0].message);
   }
 
-  const { data, error } = await gate.from("staff").update(parsed.data).eq("id", id).select("id");
+  const { data, error } = await gate.query(
+    "update staff set name = $1, role = $2, active = $3 where id = $4 returning id",
+    [parsed.data.name, parsed.data.role, parsed.data.active, id],
+  );
   if (error || !data?.length) {
     if (error) console.error("Could not update staff:", error.message);
     return failure(SAVE_FAILED);
@@ -68,10 +74,11 @@ export async function setStaffServices(id: string, serviceIds: string[]): Promis
     .safeParse({ id, serviceIds });
   if (!parsed.success) return failure(SAVE_FAILED);
 
-  const { error } = await gate.rpc("admin_set_staff_services", {
-    p_staff_id: parsed.data.id,
-    p_service_ids: parsed.data.serviceIds,
-  });
+  // One function call, so the whole set is replaced in a single transaction.
+  const { error } = await gate.query("select admin_set_staff_services($1::uuid, $2::text[])", [
+    parsed.data.id,
+    parsed.data.serviceIds,
+  ]);
   if (error) {
     console.error("Could not save staff services:", error.message);
     return failure(SAVE_FAILED);
@@ -90,10 +97,10 @@ export async function setStaffHours(
   if (!parsed.success) return failure(parsed.error.issues[0].message);
   if (!z.uuid().safeParse(id).success) return failure(SAVE_FAILED);
 
-  const { error } = await gate.rpc("admin_set_staff_hours", {
-    p_staff_id: id,
-    p_hours: parsed.data,
-  });
+  const { error } = await gate.query("select admin_set_staff_hours($1::uuid, $2::jsonb)", [
+    id,
+    JSON.stringify(parsed.data),
+  ]);
   if (error) {
     console.error("Could not save staff hours:", error.message);
     return failure(SAVE_FAILED);

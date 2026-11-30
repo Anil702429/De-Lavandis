@@ -7,9 +7,9 @@ import {
   CATEGORY_INTROS,
   formatDuration,
   formatNpr,
-  getServices,
   groupByCategory,
 } from "@/lib/services";
+import { getServices } from "@/lib/public-data";
 
 export const metadata: Metadata = {
   title: "Services and prices",

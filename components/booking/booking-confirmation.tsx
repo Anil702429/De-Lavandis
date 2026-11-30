@@ -34,7 +34,10 @@ function downloadCalendarFile(c: Confirmation) {
     `DTEND:${toUtcStamp(c.date, c.time, c.duration_min)}`,
     `SUMMARY:${c.service_name} at ${brand.name}`,
     `LOCATION:${brand.addressOneLine.replaceAll(",", "\\,")}`,
-    `DESCRIPTION:Booking reference ${c.reference}`,
+    `DESCRIPTION:Booking reference ${c.reference}\\n${c.items
+      .map((i) => `${formatTime(i.start)} ${i.service_name} with ${i.staff_name}`)
+      .join("\\n")
+      .replaceAll(",", "\\,")}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
@@ -69,10 +72,10 @@ export function BookingConfirmation({ confirmation: c }: { confirmation: Confirm
       {/* One piece: the hairline grid behind the cells must never show on its own. */}
       <dl className="enter mt-14 grid max-w-3xl gap-px border border-line bg-line sm:grid-cols-2" style={stagger(6)}>
         {[
-          ["Treatment", c.service_name],
-          ["When", `${formatDateLong(c.date)}, ${formatTime(c.time)}`],
-          ["Length", formatDuration(c.duration_min)],
-          ["Price", `${formatNpr(c.price_npr)}, paid at the salon`],
+          ["When", `${formatDateLong(c.date)}, ${formatTime(c.time)} – ${formatTime(c.end_time)}`],
+          [c.items.length > 1 ? "Total length" : "Length", formatDuration(c.duration_min)],
+          [c.items.length > 1 ? "Total price" : "Price", `${formatNpr(c.price_npr)}, paid at the salon`],
+          ["Treatments", String(c.items.length)],
         ].map(([label, value]) => (
           <div key={label} className="bg-warm-white p-6">
             <dt className="meta">{label}</dt>
@@ -80,6 +83,24 @@ export function BookingConfirmation({ confirmation: c }: { confirmation: Confirm
           </div>
         ))}
       </dl>
+
+      {/* Each treatment, in order, with the specialist reserved for it. */}
+      <section aria-label="Your treatments" className="enter mt-10 max-w-3xl" style={stagger(7)}>
+        <h2 className="title">{c.items.length > 1 ? "Your treatments" : "Your treatment"}</h2>
+        <ol className="mt-4 divide-y divide-line border-y border-line">
+          {c.items.map((item) => (
+            <li key={item.service_id} className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr_auto] sm:items-baseline sm:gap-6">
+              <span className="tabular-nums">{formatTime(item.start)} – {formatTime(item.end)}</span>
+              <span>
+                {item.service_name} <span className="meta">with {item.staff_name}</span>
+              </span>
+              <span className="meta tabular-nums">
+                {formatDuration(item.duration_min)} · {formatNpr(item.price_npr)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="enter mt-10 flex flex-wrap gap-4" style={stagger(8)}>
         <Button variant="outline" onClick={() => downloadCalendarFile(c)}>

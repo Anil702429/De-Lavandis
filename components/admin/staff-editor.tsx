@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AdminService, AdminStaff, StaffHours } from "@/lib/admin-data";
 import { cn } from "@/lib/utils";
-import { DemoTag, InlineError, Switch } from "./ui";
+import { Caution, DemoTag, FieldError, InlineError, SaveStatus, Switch } from "./ui";
 import { useAdminAction } from "./use-admin-action";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -25,6 +25,9 @@ function toRows(hours: StaffHours[], open: string, close: string): DayRow[] {
     return h ? { working: true, start: h.start_time, end: h.end_time } : { working: false, start: open, end: close };
   });
 }
+
+const sameRows = (a: DayRow[], b: DayRow[]) =>
+  a.every((r, i) => r.working === b[i].working && (!r.working || (r.start === b[i].start && r.end === b[i].end)));
 
 function summarizeHours(hours: StaffHours[]) {
   if (hours.length === 0) return "No working hours set";
@@ -53,8 +56,18 @@ function StaffCard({
   const skillsAction = useAdminAction();
   const hoursAction = useAdminAction();
   const [saved, setSaved] = useState<string | null>(null);
+  const [triedHours, setTriedHours] = useState(false);
 
   const serviceNames = services.filter((s) => person.staff_services.some((x) => x.service_id === s.id)).map((s) => s.name);
+  const savedSkills = person.staff_services.map((s) => s.service_id);
+  const detailsDirty = name !== person.name || role !== person.role;
+  const skillsDirty = skills.length !== savedSkills.length || skills.some((id) => !savedSkills.includes(id));
+  const hoursDirty = !sameRows(rows, toRows(person.staff_hours, open, close));
+  const badDays = rows.map((r) => r.working && r.end <= r.start);
+  const gaps = [
+    serviceNames.length === 0 && "no services",
+    person.staff_hours.length === 0 && "no working hours",
+  ].filter(Boolean);
 
   return (
     <li className="py-6">
@@ -79,6 +92,11 @@ function StaffCard({
           </Button>
         </div>
       </div>
+      {person.active && gaps.length > 0 && (
+        <Caution className="mt-3">
+          Can&apos;t be booked yet: {gaps.join(" and ")}. Open Edit to set {gaps.length > 1 ? "them" : "it"}.
+        </Caution>
+      )}
       <InlineError message={toggle.error} />
 
       {expanded && (
@@ -104,8 +122,8 @@ function StaffCard({
             </div>
             <InlineError message={details.error} />
             <div className="mt-5 flex items-center gap-4">
-              <Button type="submit" size="sm" disabled={details.pending}>Save details</Button>
-              {saved === "details" && <span role="status" className="text-sm text-success">Saved</span>}
+              <Button type="submit" size="sm" disabled={details.pending}>{details.pending ? "Saving…" : "Save details"}</Button>
+              <SaveStatus saved={saved === "details" && !detailsDirty} dirty={detailsDirty} />
             </div>
           </form>
 
@@ -139,9 +157,12 @@ function StaffCard({
               </div>
             </fieldset>
             <InlineError message={skillsAction.error} />
+            {skills.length === 0 && (
+              <Caution className="mt-3">With no services ticked, no bookings can be assigned to {person.name}.</Caution>
+            )}
             <div className="mt-5 flex items-center gap-4">
-              <Button type="submit" size="sm" disabled={skillsAction.pending}>Save services</Button>
-              {saved === "skills" && <span role="status" className="text-sm text-success">Saved</span>}
+              <Button type="submit" size="sm" disabled={skillsAction.pending}>{skillsAction.pending ? "Saving…" : "Save services"}</Button>
+              <SaveStatus saved={saved === "skills" && !skillsDirty} dirty={skillsDirty} />
             </div>
           </form>
 
@@ -151,8 +172,10 @@ function StaffCard({
             onSubmit={(e) => {
               e.preventDefault();
               setSaved(null);
+              setTriedHours(true);
+              if (badDays.some(Boolean)) return;
               const hours = rows.flatMap((r, weekday) => (r.working ? [{ weekday, start_time: r.start, end_time: r.end }] : []));
-              hoursAction.run(() => setStaffHours(person.id, hours), () => setSaved("hours"));
+              hoursAction.run(() => setStaffHours(person.id, hours), () => { setSaved("hours"); setTriedHours(false); });
             }}
           >
             <fieldset>
@@ -162,6 +185,8 @@ function StaffCard({
                 {rows.map((row, weekday) => {
                   const update = (patch: Partial<DayRow>) =>
                     setRows(rows.map((r, i) => (i === weekday ? { ...r, ...patch } : r)));
+                  const invalid = triedHours && badDays[weekday];
+                  const errorId = `${person.id}-day-${weekday}-error`;
                   return (
                     <li key={DAYS[weekday]} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[7rem_auto_1fr] sm:py-2">
                       <span>{DAYS[weekday]}</span>
@@ -171,12 +196,17 @@ function StaffCard({
                       </label>
                       {row.working ? (
                         <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
-                          <Input type="time" aria-label={`${DAYS[weekday]} start`} value={row.start} step={900} onChange={(e) => update({ start: e.target.value })} className="h-10 min-w-0 flex-1 px-3 sm:w-40 sm:flex-none" />
+                          <Input type="time" aria-label={`${DAYS[weekday]} start`} aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined} value={row.start} step={900} onChange={(e) => update({ start: e.target.value })} className="h-10 min-w-0 flex-1 px-3 sm:w-40 sm:flex-none" />
                           <span className="meta">to</span>
-                          <Input type="time" aria-label={`${DAYS[weekday]} finish`} value={row.end} step={900} onChange={(e) => update({ end: e.target.value })} className="h-10 min-w-0 flex-1 px-3 sm:w-40 sm:flex-none" />
+                          <Input type="time" aria-label={`${DAYS[weekday]} finish`} aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined} value={row.end} step={900} onChange={(e) => update({ end: e.target.value })} className="h-10 min-w-0 flex-1 px-3 sm:w-40 sm:flex-none" />
                         </div>
                       ) : (
                         <span className="meta col-span-2 text-sm sm:col-span-1">Day off</span>
+                      )}
+                      {invalid && (
+                        <div className="col-span-2 sm:col-span-3 sm:pl-[calc(7rem+1rem)]">
+                          <FieldError id={errorId} message="Finish time must be after start time." />
+                        </div>
                       )}
                     </li>
                   );
@@ -185,8 +215,8 @@ function StaffCard({
             </fieldset>
             <InlineError message={hoursAction.error} />
             <div className="mt-5 flex items-center gap-4">
-              <Button type="submit" size="sm" disabled={hoursAction.pending}>Save hours</Button>
-              {saved === "hours" && <span role="status" className="text-sm text-success">Saved</span>}
+              <Button type="submit" size="sm" disabled={hoursAction.pending}>{hoursAction.pending ? "Saving…" : "Save hours"}</Button>
+              <SaveStatus saved={saved === "hours" && !hoursDirty} dirty={hoursDirty} />
             </div>
           </form>
         </div>
@@ -208,12 +238,13 @@ export function StaffEditor({
 }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
+  const [added, setAdded] = useState<string | null>(null);
   const add = useAdminAction();
 
   return (
     <>
       {staff.length === 0 ? (
-        <p className="meta">No staff yet. Add someone below, then give them services and hours.</p>
+        <p className="meta border-y border-line py-12 text-center">No staff yet. Add someone below, then give them services and hours.</p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {staff.map((person) => (
@@ -229,7 +260,8 @@ export function StaffEditor({
           className="mt-6 grid gap-5 bg-warm-white p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
-            add.run(() => addStaff({ name, role }), () => { setName(""); setRole(""); });
+            const who = name.trim();
+            add.run(() => addStaff({ name, role }), () => { setAdded(who); setName(""); setRole(""); });
           }}
         >
           <div>
@@ -243,6 +275,11 @@ export function StaffEditor({
           <Button type="submit" disabled={add.pending}>{add.pending ? "Adding…" : "Add"}</Button>
         </form>
         <InlineError message={add.error} />
+        <p role="status" aria-live="polite" className="mt-3 text-sm">
+          {add.saved && added && (
+            <span className="pop text-success">Added {added}. Open Edit beside their name to choose services and hours.</span>
+          )}
+        </p>
       </section>
     </>
   );

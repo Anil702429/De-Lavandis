@@ -1,9 +1,10 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import { PageIntro } from "@/components/site/page-intro";
+import { getSettings } from "@/lib/public-data";
 import { brand } from "@/lib/content";
 import { telHref, whatsappHref } from "@/lib/phone";
-import { formatOpeningHours, getSettings } from "@/lib/settings";
+import { formatOpeningHours } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "Contact",

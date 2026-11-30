@@ -1,8 +1,7 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAdmin } from "./admin-auth";
-import { getAdminClient } from "./supabase/admin";
+import { getAdminDb, type Db } from "./db";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
@@ -13,13 +12,13 @@ export const SAVE_FAILED = "That didn't save. Try again in a moment.";
  * Every admin server action and loader starts here. Server actions are public
  * endpoints, so the page's own login check does not protect them.
  */
-export async function openGate(): Promise<SupabaseClient | ActionResult> {
+export async function openGate(): Promise<Db | ActionResult> {
   if (!(await isAdmin())) {
     return failure("Your session has ended. Reload the page and sign in again.");
   }
-  return getAdminClient() ?? failure("Supabase isn't connected. Check the keys in .env.local.");
+  return getAdminDb() ?? failure("The database isn't connected. Check DATABASE_URL_ADMIN in .env.local.");
 }
 
-export function isFailure(value: SupabaseClient | ActionResult): value is ActionResult {
+export function isFailure(value: Db | ActionResult): value is ActionResult {
   return "ok" in value;
 }

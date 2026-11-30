@@ -55,7 +55,7 @@ export function TimePicker({
   if (slots.slots.length === 0) {
     return (
       <p className="lede rise border-l-2 border-champagne pl-4">
-        No free times on this day. Choose another date above.
+        No free times on this day for everything you chose. Choose another date above.
       </p>
     );
   }

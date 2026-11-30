@@ -21,11 +21,24 @@ export function AdminPageHeader({
   );
 }
 
-export function Stat({ label, value, note }: { label: string; value: string | number; note?: string }) {
+export function Stat({
+  label,
+  value,
+  unit,
+  note,
+}: {
+  label: string;
+  value: string | number;
+  unit?: string;
+  note?: string;
+}) {
   return (
-    <div className="bg-warm-white p-6">
-      <p className="meta">{label}</p>
-      <p className="figure mt-2 text-[2.25rem] leading-none">{value}</p>
+    <div className="bg-warm-white p-4 sm:p-6">
+      <p className="meta text-sm sm:text-base">{label}</p>
+      <p className="figure mt-2 text-[1.75rem] leading-none tabular-nums sm:text-[2.25rem]">
+        {unit && <span className="mr-1.5 align-[0.2em] text-xs tracking-[0.08em] text-ink-muted sm:text-sm">{unit}</span>}
+        {value}
+      </p>
       {note && <p className="meta mt-2 text-xs">{note}</p>}
     </div>
   );
@@ -61,8 +74,9 @@ export function Notice({ children }: { children: React.ReactNode }) {
 export function LoadError() {
   return (
     <Notice>
-      This section couldn&apos;t load from Supabase. Run the latest supabase/schema.sql in
-      the SQL Editor and check the service role key in .env.local.
+      This section couldn&apos;t load from the database. Check that PostgreSQL is running,
+      that database/schema.sql has been run, and that DATABASE_URL_ADMIN in .env.local
+      signs in as delavandis_admin.
     </Notice>
   );
 }
@@ -110,6 +124,60 @@ export function InlineError({ message }: { message: string | null }) {
   return (
     <p role="alert" className="mt-3 text-sm text-danger">
       {message}
+    </p>
+  );
+}
+
+/** Field-level validation message; pair with aria-invalid and aria-describedby on the input. */
+export function FieldError({ id, message }: { id: string; message?: string | null }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-1.5 text-sm text-danger">
+      {message}
+    </p>
+  );
+}
+
+/**
+ * The line beside a save button: confirms a save, or flags unsaved edits.
+ * Always rendered, so screen readers announce changes in the live region.
+ */
+export function SaveStatus({
+  saved,
+  dirty,
+  savedText = "Saved",
+  className,
+}: {
+  saved: boolean;
+  dirty?: boolean;
+  savedText?: string;
+  className?: string;
+}) {
+  return (
+    <span role="status" aria-live="polite" className={cn("text-sm", className)}>
+      {saved ? (
+        <span className="pop inline-flex items-center gap-1.5 text-success">
+          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+            <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+          {savedText}
+        </span>
+      ) : dirty ? (
+        <span className="inline-flex items-center gap-1.5 text-ink-muted">
+          <span className="size-1.5 rounded-full bg-champagne" aria-hidden="true" />
+          Unsaved changes
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A quiet warning about real configuration gaps, such as a service nobody performs. */
+export function Caution({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <p className={cn("flex items-start gap-2 text-sm text-[#7a5a2e]", className)}>
+      <span className="mt-[0.45em] size-1.5 shrink-0 rounded-full bg-champagne" aria-hidden="true" />
+      <span>{children}</span>
     </p>
   );
 }

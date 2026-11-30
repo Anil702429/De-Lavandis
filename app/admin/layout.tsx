@@ -4,9 +4,9 @@ import Link from "next/link";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { LoginForm } from "@/components/admin/login-form";
 import { Notice } from "@/components/admin/ui";
+import { getSettings } from "@/lib/public-data";
 import { isAdmin } from "@/lib/admin-auth";
-import { getSettings } from "@/lib/settings";
-import { getAdminClient } from "@/lib/supabase/admin";
+import { getAdminDb } from "@/lib/db";
 import { logout } from "./_actions/session";
 
 export const metadata: Metadata = {
@@ -53,12 +53,12 @@ export default async function AdminLayout({
 
       <main className="min-w-0 px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
         <div className="mx-auto max-w-6xl">
-          {getAdminClient() ? (
+          {getAdminDb() ? (
             children
           ) : (
             <Notice>
-              The dashboard can&apos;t load yet. Add NEXT_PUBLIC_SUPABASE_URL and
-              SUPABASE_SERVICE_ROLE_KEY to .env.local, then restart the app.
+              The dashboard can&apos;t load yet. Add DATABASE_URL_ADMIN to .env.local,
+              then restart the app. See README.md for setting up local PostgreSQL.
             </Notice>
           )}
         </div>

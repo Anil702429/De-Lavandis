@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArchImage } from "@/components/site/arch-image";
 import { buttonVariants } from "@/components/ui/button";
+import { getServices, getSettings } from "@/lib/public-data";
 import { brand, DEMO_IMAGERY_NOTE, galleryImages, images, testimonials } from "@/lib/content";
 import { stagger } from "@/lib/motion";
 import { telHref, whatsappHref } from "@/lib/phone";
@@ -10,10 +11,9 @@ import {
   CATEGORY_INTROS,
   formatDuration,
   formatNpr,
-  getServices,
   groupByCategory,
 } from "@/lib/services";
-import { formatOpeningHours, getSettings } from "@/lib/settings";
+import { formatOpeningHours } from "@/lib/settings";
 
 // Admin edits refresh this page immediately; direct database edits within five minutes.
 export const revalidate = 300;
