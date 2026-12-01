@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
+import { clientIp } from "./client-ip";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { getAdminDb } from "./db";
@@ -26,7 +27,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 
 async function clientAddress() {
   const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim().slice(0, 64) || "local";
+  return clientIp(h);
 }
 
 /** The signed-in person for this request, or null. Cached per request. */

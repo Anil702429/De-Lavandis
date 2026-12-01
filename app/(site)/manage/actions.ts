@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import type { Confirmation } from "@/app/(site)/book/actions";
 import { BOOKING_ERRORS } from "@/lib/booking";
+import { clientIp } from "@/lib/client-ip";
 import { getPublicDb } from "@/lib/db";
 import { sendSoon } from "@/lib/notify/outbox";
 import { allowAttempt } from "@/lib/rate-limit";
@@ -39,7 +40,7 @@ const UNAVAILABLE = "This can't be changed online right now. Please call the sal
 
 async function allowed() {
   const h = await headers();
-  const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim().slice(0, 64) || "local";
+  const ip = clientIp(h);
   return allowAttempt(`manage:${ip}`, LIMIT, WINDOW_MS);
 }
 

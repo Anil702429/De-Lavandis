@@ -156,6 +156,7 @@ Add these to `.env.local` (placeholders are already there), with the passwords y
 | `SITE_URL` | The public address, e.g. `https://delavandis.com` (optional) | No, server only |
 | `NOTIFY_PROVIDER` | Which text message sender to use (optional; see "Text messages") | No, server only |
 | `NOTIFY_CRON_SECRET` | A long random string, 24+ characters (optional; see "Text messages") | No, server only |
+| `CLIENT_IP_HEADER` | `cf-connecting-ip` when behind Cloudflare; otherwise leave unset | No, server only |
 
 - If a password contains `@ : / ? # % $` or spaces, URL-encode it inside the connection string (for example `@` becomes `%40`, `#` becomes `%23`) and wrap the whole value in double quotes.
 - The app checks each connection on first use and refuses it if it signs in as the wrong role, or as any role with superuser or bypass-RLS rights. Never put the `postgres` account in these variables.
@@ -205,7 +206,7 @@ npm test           # both test suites
 
 ## Deploying, backups and monitoring
 
-**[docs/production.md](docs/production.md)** is the step-by-step guide: a pre-launch checklist, hosting (one small Linux server running the site and PostgreSQL 18 is recommended), HTTPS, scheduled reminder texts, backups and restores, monitoring, updates, and a security checklist. Ready-made files are in [`deploy/`](deploy): the systemd services and timers, the Caddy configuration and the settings template.
+**[docs/cloudflare.md](docs/cloudflare.md)** puts the site live on your domain through Cloudflare Tunnel, from this PC or a server, with no ports opened. **[docs/production.md](docs/production.md)** is the step-by-step guide: a pre-launch checklist, hosting (one small Linux server running the site and PostgreSQL 18 is recommended), HTTPS, scheduled reminder texts, backups and restores, monitoring, updates, and a security checklist. Ready-made files are in [`deploy/`](deploy): the systemd services and timers, the Caddy configuration and the settings template.
 
 - `npm run backup`: the whole database to `backups/` as one checked file, keeping the newest 14. It connects as `delavandis_owner` using PostgreSQL's password file, never a password in a script. Set `BACKUP_PING_URL` to be alerted if backups stop.
 - `npm run restore -- --file <backup> --into <new name> --user postgres`: restores into a **new** database only; it refuses the live one and any that already exists.

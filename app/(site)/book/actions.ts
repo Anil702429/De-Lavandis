@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { BOOKING_ERRORS, bookingRequestSchema, serviceIdsSchema } from "@/lib/booking";
+import { clientIp } from "@/lib/client-ip";
 import { getPublicDb } from "@/lib/db";
 import { POLICY_VERSION } from "@/lib/legal";
 import { sendSoon } from "@/lib/notify/outbox";
@@ -49,7 +50,7 @@ const WINDOW_MS = 15 * 60 * 1000;
 
 async function clientAddress() {
   const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim().slice(0, 64) || "local";
+  return clientIp(h);
 }
 
 const slotsInput = z.object({
