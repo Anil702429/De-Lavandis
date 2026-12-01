@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import {
@@ -11,7 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { bookingRequestSchema, MAX_SERVICES, nowInNepal, type BookingRequest } from "@/lib/booking";
+import { addDays, bookingRequestSchema, MAX_SERVICES, nowInNepal, type BookingRequest } from "@/lib/booking";
+import { closureOn, type Closure } from "@/lib/closures";
 import type { Service } from "@/lib/services";
 import { stagger } from "@/lib/motion";
 import { BookingConfirmation } from "./booking-confirmation";
@@ -31,12 +33,20 @@ export function BookingFlow({
   services,
   initialServiceId,
   windowDays,
+  closures = [],
 }: {
   services: Service[];
   initialServiceId: string | null;
   windowDays: number;
+  closures?: Closure[];
 }) {
   const [today] = useState(() => nowInNepal().date);
+  // Start on the first day the salon is open.
+  const [firstOpen] = useState(() => {
+    let d = today;
+    for (let i = 0; i < windowDays && closureOn(d, closures); i++) d = addDays(d, 1);
+    return d;
+  });
   const [slots, setSlots] = useState<Slots>({ state: "idle" });
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -52,10 +62,11 @@ export function BookingFlow({
     resolver: zodResolver(bookingRequestSchema),
     defaultValues: {
       service_ids: initialServiceId ? [initialServiceId] : [],
-      date: today,
+      date: firstOpen,
       time: "",
       customer_name: "",
       customer_phone: "",
+      consent: false,
     },
   });
   const [serviceIds, date, time] = useWatch({ control, name: ["service_ids", "date", "time"] });
@@ -148,6 +159,7 @@ export function BookingFlow({
               today={today}
               days={windowDays}
               value={date}
+              closures={closures}
               onChange={(d) => {
                 setNotice(null);
                 setValue("date", d, { shouldValidate: true });
@@ -163,6 +175,12 @@ export function BookingFlow({
               />
             </div>
           </Step>
+
+          {/* Honeypot: invisible to people, screen readers and the keyboard; bots fill it. */}
+          <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <label htmlFor="website">Website</label>
+            <input id="website" type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+          </div>
 
           <Step number={3} title="Your details">
             <div className="grid gap-6 sm:grid-cols-2">
@@ -193,6 +211,25 @@ export function BookingFlow({
               </div>
             </div>
             <p className="meta mt-4">We only use your number about this appointment.</p>
+            <div className="mt-6">
+              <label htmlFor="consent" className="flex min-h-11 items-start gap-3">
+                <input
+                  id="consent"
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0 accent-espresso"
+                  aria-invalid={!!errors.consent}
+                  aria-describedby="consent-error"
+                  {...register("consent")}
+                />
+                <span>
+                  I agree to the{" "}
+                  <Link href="/terms" target="_blank" className="link-line font-normal">booking terms</Link>{" "}
+                  and have read the{" "}
+                  <Link href="/privacy" target="_blank" className="link-line font-normal">privacy policy</Link>.
+                </span>
+              </label>
+              <FieldError id="consent-error" message={errors.consent?.message} />
+            </div>
           </Step>
         </div>
 

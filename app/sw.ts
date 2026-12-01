@@ -16,10 +16,11 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
-    // Never keep the password-protected dashboard's customer data on the device.
+    // Never keep customer data on the device: not the dashboard, and not a customer's
+    // private booking page (its address is the key that changes the booking).
     {
       matcher: ({ sameOrigin, url }) =>
-        sameOrigin && url.pathname.startsWith("/admin"),
+        sameOrigin && (url.pathname.startsWith("/admin") || url.pathname.startsWith("/manage")),
       handler: new NetworkOnly(),
     },
     ...defaultCache,

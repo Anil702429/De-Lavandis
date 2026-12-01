@@ -20,6 +20,8 @@ export function SettingsForm({ settings }: { settings: SalonSettings }) {
     close_time: settings.close_time,
     slot_interval_min: String(settings.slot_interval_min),
     booking_window_days: String(settings.booking_window_days),
+    max_upcoming_per_phone: String(settings.max_upcoming_per_phone),
+    change_cutoff_hours: String(settings.change_cutoff_hours),
   };
   const [values, setValues] = useState(stored);
   const [saved, setSaved] = useState(false);
@@ -34,6 +36,10 @@ export function SettingsForm({ settings }: { settings: SalonSettings }) {
   if (values.close_time <= values.open_time) problems.close_time = "Closing time must be after opening time.";
   const days = Number(values.booking_window_days);
   if (!Number.isInteger(days) || days < 1 || days > 90) problems.booking_window_days = "Choose between 1 and 90 days.";
+  const perPhone = Number(values.max_upcoming_per_phone);
+  if (!Number.isInteger(perPhone) || perPhone < 1 || perPhone > 20) problems.max_upcoming_per_phone = "Choose between 1 and 20.";
+  const cutoff = Number(values.change_cutoff_hours);
+  if (!Number.isInteger(cutoff) || cutoff < 0 || cutoff > 72) problems.change_cutoff_hours = "Choose between 0 and 72 hours.";
   const errors = tried ? problems : {};
   const invalid = (key: keyof typeof stored) =>
     errors[key] ? { "aria-invalid": true as const, "aria-describedby": `${key}-error` } : {};
@@ -86,6 +92,8 @@ export function SettingsForm({ settings }: { settings: SalonSettings }) {
                 ...values,
                 slot_interval_min: Number(values.slot_interval_min) as 15 | 30 | 60,
                 booking_window_days: Number(values.booking_window_days),
+                max_upcoming_per_phone: Number(values.max_upcoming_per_phone),
+                change_cutoff_hours: Number(values.change_cutoff_hours),
               }),
             () => { setSaved(true); setTried(false); },
           );
@@ -137,6 +145,18 @@ export function SettingsForm({ settings }: { settings: SalonSettings }) {
               <Label htmlFor="booking_window_days">How far ahead customers can book (days)</Label>
               <Input id="booking_window_days" type="number" inputMode="numeric" min={1} max={90} value={values.booking_window_days} onChange={set("booking_window_days")} required {...invalid("booking_window_days")} />
               <FieldError id="booking_window_days-error" message={errors.booking_window_days} />
+            </div>
+            <div>
+              <Label htmlFor="max_upcoming_per_phone">Upcoming bookings allowed per phone number</Label>
+              <Input id="max_upcoming_per_phone" type="number" inputMode="numeric" min={1} max={20} value={values.max_upcoming_per_phone} onChange={set("max_upcoming_per_phone")} required {...invalid("max_upcoming_per_phone")} />
+              <FieldError id="max_upcoming_per_phone-error" message={errors.max_upcoming_per_phone} />
+              <p className="meta mt-2 text-sm">Stops one person, or a bot, filling the calendar. Beyond this, customers are asked to call.</p>
+            </div>
+            <div>
+              <Label htmlFor="change_cutoff_hours">Customers can cancel or move a booking until (hours before)</Label>
+              <Input id="change_cutoff_hours" type="number" inputMode="numeric" min={0} max={72} value={values.change_cutoff_hours} onChange={set("change_cutoff_hours")} required {...invalid("change_cutoff_hours")} />
+              <FieldError id="change_cutoff_hours-error" message={errors.change_cutoff_hours} />
+              <p className="meta mt-2 text-sm">After this, the link in their confirmation asks them to call instead.</p>
             </div>
           </div>
           <p className="meta mt-4 text-sm">

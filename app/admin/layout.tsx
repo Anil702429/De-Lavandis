@@ -1,11 +1,11 @@
-import { ExternalLink, LogOut } from "lucide-react";
+import { ChartColumn, ExternalLink, KeyRound, LogOut, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { LoginForm } from "@/components/admin/login-form";
 import { Notice } from "@/components/admin/ui";
 import { getSettings } from "@/lib/public-data";
-import { isAdmin } from "@/lib/admin-auth";
+import { anyAdminExists, getCurrentAdmin } from "@/lib/admin-auth";
 import { getAdminDb } from "@/lib/db";
 import { logout } from "./_actions/session";
 
@@ -20,7 +20,9 @@ export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const settings = await getSettings();
-  if (!(await isAdmin())) return <LoginForm salonName={settings.salon_name} />;
+  const user = await getCurrentAdmin();
+  if (!user) return <LoginForm salonName={settings.salon_name} noAccounts={(await anyAdminExists()) === false} />;
+  const isOwner = user.role === "owner";
 
   return (
     <div className="min-h-dvh bg-ivory lg:grid lg:grid-cols-[15rem_1fr]">
@@ -28,7 +30,9 @@ export default async function AdminLayout({
         <div className="flex items-center justify-between px-5 pt-5 lg:block lg:px-6 lg:pt-8">
           <div>
             <p className="font-display text-[1.6rem] leading-none">{settings.salon_name}</p>
-            <p className="meta mt-1 text-xs">Owner dashboard</p>
+            <Link href="/admin/account" className="meta mt-1 block text-xs hover:text-espresso">
+              {user.name} · {isOwner ? "Owner" : "Staff"}
+            </Link>
           </div>
           <form action={logout} className="lg:hidden">
             <button type="submit" className="meta inline-flex min-h-11 items-center gap-2 hover:text-espresso">
@@ -37,9 +41,22 @@ export default async function AdminLayout({
           </form>
         </div>
         <div className="px-3 py-3 lg:mt-10 lg:flex-1 lg:px-4">
-          <AdminNav />
+          <AdminNav isOwner={isOwner} />
         </div>
         <div className="hidden space-y-1 border-t border-line px-4 py-5 lg:block">
+          {isOwner && (
+            <Link href="/admin/reports" className="meta flex min-h-11 items-center gap-3 px-3 hover:text-espresso">
+              <ChartColumn className="size-4" strokeWidth={1.5} aria-hidden="true" /> Reports
+            </Link>
+          )}
+          {isOwner && (
+            <Link href="/admin/team" className="meta flex min-h-11 items-center gap-3 px-3 hover:text-espresso">
+              <UsersRound className="size-4" strokeWidth={1.5} aria-hidden="true" /> Team and sign-ins
+            </Link>
+          )}
+          <Link href="/admin/account" className="meta flex min-h-11 items-center gap-3 px-3 hover:text-espresso">
+            <KeyRound className="size-4" strokeWidth={1.5} aria-hidden="true" /> Your account
+          </Link>
           <Link href="/" target="_blank" className="meta flex min-h-11 items-center gap-3 px-3 hover:text-espresso">
             <ExternalLink className="size-4" strokeWidth={1.5} aria-hidden="true" /> View site
           </Link>

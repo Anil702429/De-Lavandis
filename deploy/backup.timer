@@ -1,0 +1,12 @@
+[Unit]
+Description=De Lavandis: back up the database every night
+
+[Timer]
+# 02:30 server time; set the server's time zone to Asia/Kathmandu (docs/production.md).
+OnCalendar=*-*-* 02:30:00
+# If the server was off at 02:30, run as soon as it's back.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

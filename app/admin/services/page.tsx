@@ -1,10 +1,20 @@
+import { getCurrentAdmin } from "@/lib/admin-auth";
 import { ServiceEditor } from "@/components/admin/service-editor";
-import { AdminPageHeader, LoadError } from "@/components/admin/ui";
+import { AdminPageHeader, LoadError, OwnerOnly } from "@/components/admin/ui";
 import { getAdminServices, getAdminStaff } from "@/lib/admin-data";
 
 export const metadata = { title: "Services" };
 
 export default async function ServicesAdminPage() {
+  const user = await getCurrentAdmin();
+  if (user?.role !== "owner") {
+    return (
+      <>
+        <AdminPageHeader title="Services" />
+        <OwnerOnly what="services" />
+      </>
+    );
+  }
   const [services, staff] = await Promise.all([getAdminServices(), getAdminStaff()]);
 
   return (

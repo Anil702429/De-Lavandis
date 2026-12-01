@@ -1,0 +1,15 @@
+# Sends due text messages (reminders). Started every 5 minutes by notify-run.timer.
+# Copy both files to /etc/systemd/system/, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now notify-run.timer
+# It calls the app on 127.0.0.1, so the address stays closed to the internet (see Caddyfile).
+# The secret is passed to curl on its standard input, so it never shows in the process list.
+
+[Unit]
+Description=De Lavandis: send due text messages
+After=de-lavandis.service
+
+[Service]
+Type=oneshot
+User=delavandis
+EnvironmentFile=/etc/de-lavandis.env
+ExecStart=/bin/sh -c 'printf "Authorization: Bearer %%s\n" "$NOTIFY_CRON_SECRET" | /usr/bin/curl -fsS --max-time 60 -X POST -H @- http://127.0.0.1:3000/api/notifications/run'

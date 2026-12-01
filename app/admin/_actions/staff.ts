@@ -26,7 +26,7 @@ const hoursSchema = z
 const refresh = () => revalidatePath("/admin", "layout");
 
 export async function addStaff(input: { name: string; role: string }): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
   const parsed = personSchema.safeParse(input);
   if (!parsed.success) return failure(parsed.error.issues[0].message);
@@ -47,7 +47,7 @@ export async function updateStaff(
   id: string,
   input: { name: string; role: string; active: boolean },
 ): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
   const parsed = personSchema.extend({ active: z.boolean() }).safeParse(input);
   if (!parsed.success || !z.uuid().safeParse(id).success) {
@@ -67,7 +67,7 @@ export async function updateStaff(
 }
 
 export async function setStaffServices(id: string, serviceIds: string[]): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
   const parsed = z
     .object({ id: z.uuid(), serviceIds: z.array(z.string().min(1).max(80)).max(100) })
@@ -91,7 +91,7 @@ export async function setStaffHours(
   id: string,
   hours: { weekday: number; start_time: string; end_time: string }[],
 ): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
   const parsed = hoursSchema.safeParse(hours);
   if (!parsed.success) return failure(parsed.error.issues[0].message);

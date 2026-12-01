@@ -131,8 +131,12 @@ export const serviceIdsSchema = z
 
 export const bookingRequestSchema = customerSchema.extend({
   service_ids: serviceIdsSchema,
+  // Honeypot: hidden from people; anything typed here marks the request as a bot.
+  website: z.string().max(500).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
   time: z.string().regex(/^\d{2}:\d{2}$/, "Choose a time"),
+  // Agreement to the booking terms and privacy policy, required to book online.
+  consent: z.boolean().refine((v) => v, "Please agree to the booking terms and privacy policy"),
 });
 
 export type BookingRequest = z.infer<typeof bookingRequestSchema>;
@@ -141,7 +145,14 @@ export type BookingRequest = z.infer<typeof bookingRequestSchema>;
 export const BOOKING_ERRORS: Record<string, string> = {
   invalid_details: "Check your name and phone number, then try again.",
   not_accepting: "We aren't taking online bookings right now. Please call the salon.",
+  salon_closed: "The salon is closed that day. Choose another date.",
   service_unavailable: "That service is no longer offered online. Choose another one.",
   slot_unavailable:
     "That time has just been taken. Choose another time below.",
+  too_many_bookings:
+    "This number already has the most upcoming bookings we take online. Please call the salon to book more.",
+  rate_limited: "Too many attempts from this connection. Please wait a few minutes and try again.",
+  not_found: "We couldn't find a booking for this link. Check that you copied all of it.",
+  not_active: "This booking is no longer active, so it can't be changed here.",
+  too_late: "It's too close to your appointment to change it online. Please call the salon.",
 };

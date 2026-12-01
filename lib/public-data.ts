@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Closure } from "./closures";
 import { getPublicDb } from "./db";
 import { fallbackServices, type Service } from "./services";
 import { defaultSettings, normalizeSettings, SETTINGS_COLUMNS, type SalonSettings } from "./settings";
@@ -25,6 +26,20 @@ export async function getServices(): Promise<Service[]> {
     return fallbackServices;
   }
   return data;
+}
+
+/** Closures that haven't ended yet, soonest first. Empty if they can't be read. */
+export async function getClosures(): Promise<Closure[]> {
+  const db = getPublicDb();
+  if (!db) return [];
+  const { data, error } = await db.query<Closure>(
+    `select to_char(starts_on, 'YYYY-MM-DD') as starts_on, to_char(ends_on, 'YYYY-MM-DD') as ends_on, reason
+       from salon_closures
+      where ends_on >= (now() at time zone 'Asia/Kathmandu')::date
+      order by starts_on`,
+  );
+  if (error) console.error("Could not load closures:", error.message);
+  return data ?? [];
 }
 
 /** Public pages still render with the defaults if the database can't be reached. */

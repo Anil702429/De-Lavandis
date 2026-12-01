@@ -8,6 +8,8 @@ export type SalonSettings = {
   close_time: string; // "HH:MM"
   slot_interval_min: number;
   booking_window_days: number;
+  max_upcoming_per_phone: number;
+  change_cutoff_hours: number;
   accepting_bookings: boolean;
 };
 
@@ -19,11 +21,13 @@ export const defaultSettings: SalonSettings = {
   close_time: "20:00",
   slot_interval_min: 30,
   booking_window_days: 30,
+  max_upcoming_per_phone: 3,
+  change_cutoff_hours: 2,
   accepting_bookings: true,
 };
 
 export const SETTINGS_COLUMNS =
-  "salon_name, tagline, phone, open_time, close_time, slot_interval_min, booking_window_days, accepting_bookings";
+  "salon_name, tagline, phone, open_time, close_time, slot_interval_min, booking_window_days, accepting_bookings, max_upcoming_per_phone, change_cutoff_hours";
 
 /** Postgres returns times as "HH:MM:SS"; the app works in "HH:MM". */
 export function normalizeSettings(row: SalonSettings): SalonSettings {

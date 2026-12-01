@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { addMinutes, formatDateLong, formatTime } from "@/lib/booking";
+import { formatBs } from "@/lib/nepali-date";
 import { brand } from "@/lib/content";
 import { formatDuration, formatNpr, type Service } from "@/lib/services";
 
@@ -18,7 +19,7 @@ export function BookingSummary({
   const totalMin = services.reduce((sum, s) => sum + s.duration_min, 0);
   const totalPrice = services.reduce((sum, s) => sum + s.price_npr, 0);
   const rows = [
-    { label: "Date", value: date ? formatDateLong(date) : undefined },
+    { label: "Date", value: date ? `${formatDateLong(date)} (${formatBs(date)})` : undefined },
     {
       label: "Time",
       value: time && services.length ? `${formatTime(time)} – ${formatTime(addMinutes(time, totalMin))}` : undefined,

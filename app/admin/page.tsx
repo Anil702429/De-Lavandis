@@ -1,12 +1,15 @@
+import { getCurrentAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import { AdminPageHeader, LoadError, Stat, StatusBadge } from "@/components/admin/ui";
 import { getAdminStaff, getAppointments, nepalDayStartIso } from "@/lib/admin-data";
 import { addDays, formatDateLong, formatTime, nowInNepal, toNepal } from "@/lib/booking";
+import { formatBs } from "@/lib/nepali-date";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
+  const isOwner = (await getCurrentAdmin())?.role === "owner";
   const now = nowInNepal();
   const today = now.date;
   const monthStart = `${today.slice(0, 8)}01`;
@@ -39,12 +42,18 @@ export default async function OverviewPage() {
 
   return (
     <>
-      <AdminPageHeader title="Overview" description={formatDateLong(today)} />
+      <AdminPageHeader title="Overview" description={`${formatDateLong(today)} · ${formatBs(today)}`}>
+        {isOwner && <Link href="/admin/reports" className="link-line text-sm">Reports</Link>}
+      </AdminPageHeader>
 
       <section aria-label="Totals" className="grid grid-cols-2 gap-px bg-line xl:grid-cols-4">
         <Stat label="Today" value={todays.filter((a) => live(a.status)).length} note="Booked appointments" />
         <Stat label="Next 7 days" value={upcoming.filter((a) => live(a.status)).length} note="Including today" />
-        <Stat label="Booked value this month" unit="NPR" value={revenue.toLocaleString("en-US")} note="Confirmed and completed" />
+        {isOwner ? (
+          <Stat label="Booked value this month" unit="NPR" value={revenue.toLocaleString("en-US")} note="Confirmed and completed" />
+        ) : (
+          <Stat label="Completed this month" value={month.filter((a) => a.status === "completed").length} note="Appointments" />
+        )}
         <Stat label="Cancelled or missed" value={lost} note="This month" />
       </section>
 

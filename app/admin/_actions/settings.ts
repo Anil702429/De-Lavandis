@@ -14,6 +14,8 @@ const settingsSchema = z
     close_time: z.string().regex(/^\d{2}:\d{2}$/),
     slot_interval_min: z.union([z.literal(15), z.literal(30), z.literal(60)]),
     booking_window_days: z.number().int().min(1).max(90),
+    max_upcoming_per_phone: z.number().int().min(1, "At least 1").max(20, "At most 20"),
+    change_cutoff_hours: z.number().int().min(0, "0 or more").max(72, "At most 72 hours"),
   })
   .refine((s) => s.close_time > s.open_time, "Closing time must be after opening time");
 
@@ -28,12 +30,14 @@ const EDITABLE = [
   "close_time",
   "slot_interval_min",
   "booking_window_days",
+  "max_upcoming_per_phone",
+  "change_cutoff_hours",
   "accepting_bookings",
 ] as const;
 type Editable = (typeof EDITABLE)[number];
 
 async function save(values: Partial<Record<Editable, unknown>>): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
 
   const columns = EDITABLE.filter((column) => column in values);

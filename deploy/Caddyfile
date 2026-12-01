@@ -1,0 +1,19 @@
+# HTTPS in front of the website. Replace the domain, copy to /etc/caddy/Caddyfile, then:
+#   sudo systemctl reload caddy
+# Caddy gets and renews the HTTPS certificate by itself once the domain points at this server.
+# The app sets its own security headers (next.config.ts), so none are added here.
+
+delavandis.example.com {
+	encode zstd gzip
+
+	# Scheduled text-message runs come from this server only (deploy/notify-run.service).
+	@notify path /api/notifications/run
+	respond @notify 404
+
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Visitors who type www. go to the main address.
+www.delavandis.example.com {
+	redir https://delavandis.example.com{uri} permanent
+}

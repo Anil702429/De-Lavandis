@@ -1,0 +1,37 @@
+# The website, as a systemd service. Copy to /etc/systemd/system/de-lavandis.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now de-lavandis
+# Logs: journalctl -u de-lavandis -f
+#
+# It listens on 127.0.0.1 only: visitors reach it through Caddy (deploy/Caddyfile), which
+# adds HTTPS and the visitor's real address. Never expose port 3000 directly: the booking
+# rate limits trust the address Caddy passes on.
+
+[Unit]
+Description=De Lavandis website
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=delavandis
+Group=delavandis
+WorkingDirectory=/srv/de-lavandis
+# Database connection strings and other secrets: owned by root, chmod 600.
+EnvironmentFile=/etc/de-lavandis.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the app needs to write only its build cache.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/de-lavandis/.next/cache
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

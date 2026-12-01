@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { BookingFlow } from "@/components/booking/booking-flow";
-import { getServices, getSettings } from "@/lib/public-data";
+import { getClosures, getServices, getSettings } from "@/lib/public-data";
 import { telHref } from "@/lib/phone";
 import { getPublicDb } from "@/lib/db";
 
@@ -17,10 +17,11 @@ export default async function BookPage({
 }: {
   searchParams: Promise<{ service?: string | string[] }>;
 }) {
-  const [{ service }, services, settings] = await Promise.all([
+  const [{ service }, services, settings, closures] = await Promise.all([
     searchParams,
     getServices(),
     getSettings(),
+    getClosures(),
   ]);
 
   const unavailable = !getPublicDb()
@@ -53,6 +54,7 @@ export default async function BookPage({
       services={services}
       initialServiceId={preselected}
       windowDays={Math.min(settings.booking_window_days, 28)}
+      closures={closures}
     />
   );
 }

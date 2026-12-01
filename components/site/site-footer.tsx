@@ -42,7 +42,11 @@ export function SiteFooter({ settings }: { settings: SalonSettings }) {
       </div>
 
       <div className="container-x flex flex-col gap-2 border-t border-line py-6 text-sm text-ink-muted md:flex-row md:justify-between">
-        <p>© {new Date().getFullYear()} {settings.salon_name}</p>
+        <p className="flex flex-wrap gap-x-5 gap-y-1">
+          <span>© {new Date().getFullYear()} {settings.salon_name}</span>
+          <Link href="/privacy" className="link-line font-normal">Privacy</Link>
+          <Link href="/terms" className="link-line font-normal">Booking terms</Link>
+        </p>
         <p>{DEMO_IMAGERY_NOTE}</p>
       </div>
     </footer>

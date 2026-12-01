@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { setAppointmentStatus } from "@/app/admin/_actions/appointments";
 import type { AppointmentStatus } from "@/lib/booking";
 import { cn } from "@/lib/utils";
+import { MoveBooking } from "./move-booking";
 import { useAdminAction } from "./use-admin-action";
 
 type Step = { label: string; status: AppointmentStatus; confirm?: string; confirmLabel?: string; done: string };
@@ -40,16 +41,21 @@ export function AppointmentActions({
   status,
   label,
   services = 1,
+  date,
 }: {
   id: string;
   status: AppointmentStatus;
   label?: string;
+  /** The booking's date in salon time, where moving starts from. */
+  date?: string;
   /** How many services the booking holds. Every action applies to all of them. */
   services?: number;
 }) {
   const { pending, error, saved, run } = useAdminAction();
   const [asking, setAsking] = useState<Step | null>(null);
   const [last, setLast] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [moved, setMoved] = useState<string | null>(null);
   const yes = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -71,7 +77,18 @@ export function AppointmentActions({
 
   return (
     <div>
-      {asking ? (
+      {moving && date ? (
+        <MoveBooking
+          id={id}
+          date={date}
+          onClose={() => setMoving(false)}
+          onMoved={(message) => {
+            setMoving(false);
+            setMoved(message);
+            setLast(null);
+          }}
+        />
+      ) : asking ? (
         <div
           className="rise max-w-[30ch] border-l-2 border-danger/60 pl-3"
           onKeyDown={(e) => e.key === "Escape" && setAsking(null)}
@@ -95,6 +112,20 @@ export function AppointmentActions({
         </div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
+          {status === "confirmed" && date && (
+            <button
+              type="button"
+              disabled={pending}
+              aria-label={label ? `Move: ${label}` : undefined}
+              onClick={() => {
+                setMoved(null);
+                setMoving(true);
+              }}
+              className={cn(button, firm)}
+            >
+              Move
+            </button>
+          )}
           {NEXT[status].map((step) => (
             <button
               key={step.status}
@@ -114,6 +145,8 @@ export function AppointmentActions({
           <span className="meta mt-2 block">Updating…</span>
         ) : saved && last ? (
           <span className="pop mt-2 block text-success">{last}.</span>
+        ) : moved ? (
+          <span className="pop mt-2 block text-success">{moved}.</span>
         ) : null}
       </p>
       {error && <p role="alert" className="mt-2 max-w-[28ch] text-sm text-danger">{error}</p>}

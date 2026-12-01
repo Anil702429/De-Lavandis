@@ -7,11 +7,13 @@ import {
   setStaffServices,
   updateStaff,
 } from "@/app/admin/_actions/staff";
+import { addTimeOff, removeTimeOff } from "@/app/admin/_actions/closures";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AdminService, AdminStaff, StaffHours } from "@/lib/admin-data";
 import { cn } from "@/lib/utils";
+import { DaySpans, formatSpan } from "./day-spans";
 import { Caution, DemoTag, FieldError, InlineError, SaveStatus, Switch } from "./ui";
 import { useAdminAction } from "./use-admin-action";
 
@@ -78,6 +80,12 @@ function StaffCard({
           <p className="meta mt-1 text-sm">
             {serviceNames.length ? serviceNames.join(", ") : "No services assigned"} · {summarizeHours(person.staff_hours)}
           </p>
+          {person.time_off.length > 0 && (
+            <p className="meta mt-1 text-sm" data-time-off-summary>
+              Away {person.time_off.slice(0, 2).map((o) => formatSpan(o.starts_on, o.ends_on)).join(", ")}
+              {person.time_off.length > 2 && ` and ${person.time_off.length - 2} more`}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-4">
           <span className="meta text-sm">{person.active ? "Taking bookings" : "Not taking bookings"}</span>
@@ -95,6 +103,11 @@ function StaffCard({
       {person.active && gaps.length > 0 && (
         <Caution className="mt-3">
           Can&apos;t be booked yet: {gaps.join(" and ")}. Open Edit to set {gaps.length > 1 ? "them" : "it"}.
+        </Caution>
+      )}
+      {!expanded && person.time_off.some((o) => o.affected.length > 0) && (
+        <Caution className="mt-3">
+          Still booked on a day {person.name} is away. Open Edit to see who to call.
         </Caution>
       )}
       <InlineError message={toggle.error} />
@@ -219,6 +232,25 @@ function StaffCard({
               <SaveStatus saved={saved === "hours" && !hoursDirty} dirty={hoursDirty} />
             </div>
           </form>
+
+          {/* Whole days away */}
+          <section className="bg-warm-white p-6" aria-labelledby={`${person.id}-off-heading`}>
+            <h3 id={`${person.id}-off-heading`} className="text-sm font-medium">Days off</h3>
+            <p className="meta mt-1 text-sm">Leave, training and other days {person.name} is away. No new work is given to them on these days.</p>
+            <div className="mt-4">
+              <DaySpans
+                idPrefix={`off-${person.id}`}
+                spans={person.time_off.map((o) => ({ ...o, text: o.note }))}
+                onAdd={(input) => addTimeOff(person.id, input)}
+                onRemove={removeTimeOff}
+                textLabel="Note"
+                textPlaceholder="Annual leave"
+                empty="No days off coming up."
+                addLabel="Add days off"
+                affectedWho={`days ${person.name} is away`}
+              />
+            </div>
+          </section>
         </div>
       )}
     </li>

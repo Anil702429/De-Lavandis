@@ -15,6 +15,12 @@ const serviceSchema = z.object({
     .min(15, "At least 15 minutes")
     .max(480)
     .refine((m) => m % 15 === 0, "Use steps of 15 minutes"),
+  buffer_min: z
+    .number()
+    .int()
+    .min(0, "Can't be negative")
+    .max(60, "At most 60 minutes")
+    .refine((m) => m % 5 === 0, "Use steps of 5 minutes"),
 });
 
 export type ServiceInput = z.infer<typeof serviceSchema>;
@@ -31,16 +37,16 @@ function slugify(name: string) {
 }
 
 export async function addService(input: ServiceInput): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
   const parsed = serviceSchema.safeParse(input);
   if (!parsed.success) return failure(parsed.error.issues[0].message);
 
   const d = parsed.data;
   const { error } = await gate.query(
-    `insert into services (id, name, category, description, price_npr, duration_min)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [slugify(d.name), d.name, d.category, d.description || null, d.price_npr, d.duration_min],
+    `insert into services (id, name, category, description, price_npr, duration_min, buffer_min)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [slugify(d.name), d.name, d.category, d.description || null, d.price_npr, d.duration_min, d.buffer_min],
   );
   if (error) {
     console.error("Could not add service:", error.message);
@@ -51,7 +57,7 @@ export async function addService(input: ServiceInput): Promise<ActionResult> {
 }
 
 export async function updateService(id: string, input: ServiceInput): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
   const parsed = serviceSchema.safeParse(input);
   if (!parsed.success) return failure(parsed.error.issues[0].message);
@@ -59,10 +65,10 @@ export async function updateService(id: string, input: ServiceInput): Promise<Ac
   const d = parsed.data;
   const { data, error } = await gate.query(
     `update services
-        set name = $1, category = $2, description = $3, price_npr = $4, duration_min = $5
-      where id = $6
+        set name = $1, category = $2, description = $3, price_npr = $4, duration_min = $5, buffer_min = $6
+      where id = $7
       returning id`,
-    [d.name, d.category, d.description || null, d.price_npr, d.duration_min, id],
+    [d.name, d.category, d.description || null, d.price_npr, d.duration_min, d.buffer_min, id],
   );
   if (error || !data?.length) {
     if (error) console.error("Could not update service:", error.message);
@@ -73,7 +79,7 @@ export async function updateService(id: string, input: ServiceInput): Promise<Ac
 }
 
 export async function setServiceActive(id: string, active: boolean): Promise<ActionResult> {
-  const gate = await openGate();
+  const gate = await openGate({ role: "owner" });
   if (isFailure(gate)) return gate;
 
   const { data, error } = await gate.query("update services set active = $1 where id = $2 returning id", [

@@ -1,10 +1,20 @@
+import { getCurrentAdmin } from "@/lib/admin-auth";
 import { StaffEditor } from "@/components/admin/staff-editor";
-import { AdminPageHeader, LoadError } from "@/components/admin/ui";
+import { AdminPageHeader, LoadError, OwnerOnly } from "@/components/admin/ui";
 import { getAdminServices, getAdminSettings, getAdminStaff } from "@/lib/admin-data";
 
 export const metadata = { title: "Staff" };
 
 export default async function StaffAdminPage() {
+  const user = await getCurrentAdmin();
+  if (user?.role !== "owner") {
+    return (
+      <>
+        <AdminPageHeader title="Staff" />
+        <OwnerOnly what="staff and their hours" />
+      </>
+    );
+  }
   const [staff, services, settings] = await Promise.all([getAdminStaff(), getAdminServices(), getAdminSettings()]);
 
   return (

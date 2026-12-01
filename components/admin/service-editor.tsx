@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Caution, FieldError, InlineError, SaveStatus, Switch } from "./ui";
 import { useAdminAction } from "./use-admin-action";
 
-type Draft = { name: string; category: string; description: string; price: string; duration: string };
+type Draft = { name: string; category: string; description: string; price: string; duration: string; buffer: string };
 type Errors = Partial<Record<keyof Draft, string>>;
 
 const toInput = (d: Draft): ServiceInput => ({
@@ -26,6 +26,7 @@ const toInput = (d: Draft): ServiceInput => ({
   description: d.description,
   price_npr: Number(d.price),
   duration_min: Number(d.duration),
+  buffer_min: Number(d.buffer || 0),
 });
 
 /** Mirrors the server's rules, so mistakes show beside the field before anything is sent. */
@@ -40,6 +41,9 @@ function validate(d: Draft): Errors {
   if (!Number.isInteger(minutes) || minutes < 15) errors.duration = "At least 15 minutes.";
   else if (minutes > 480) errors.duration = "At most 8 hours (480 minutes).";
   else if (minutes % 15 !== 0) errors.duration = "Use steps of 15 minutes, such as 30, 45 or 60.";
+  const buffer = Number(d.buffer || 0);
+  if (!Number.isInteger(buffer) || buffer < 0 || buffer > 60) errors.buffer = "Between 0 and 60 minutes.";
+  else if (buffer % 5 !== 0) errors.buffer = "Use steps of 5 minutes, such as 5, 10 or 15.";
   return errors;
 }
 
@@ -87,15 +91,21 @@ function ServiceFields({
         </Label>
         <Input {...field("description")} maxLength={240} />
       </div>
-      <div className="sm:col-span-3">
+      <div className="sm:col-span-2">
         <Label htmlFor={`${idPrefix}-price`}>Price (NPR)</Label>
         <Input {...field("price")} type="number" inputMode="numeric" min={0} required />
         {err("price")}
       </div>
-      <div className="sm:col-span-3">
+      <div className="sm:col-span-2">
         <Label htmlFor={`${idPrefix}-duration`}>Length (minutes, steps of 15)</Label>
         <Input {...field("duration")} type="number" inputMode="numeric" min={15} max={480} step={15} required />
         {err("duration")}
+      </div>
+      <div className="sm:col-span-2">
+        <Label htmlFor={`${idPrefix}-buffer`}>Buffer after (minutes)</Label>
+        <Input {...field("buffer")} type="number" inputMode="numeric" min={0} max={60} step={5} />
+        {err("buffer") ?? null}
+        {!errors.buffer && <p className="meta mt-1.5 text-xs">Time to clean up before the specialist&apos;s next client. Customers don&apos;t see it.</p>}
       </div>
     </div>
   );
@@ -116,6 +126,7 @@ function ServiceRow({
     description: service.description ?? "",
     price: String(service.price_npr),
     duration: String(service.duration_min),
+    buffer: String(service.buffer_min),
   };
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(initial);
@@ -138,6 +149,7 @@ function ServiceRow({
           <p className="text-lg">{service.name}</p>
           <p className="meta">
             {service.category ?? "Other"} · {formatNpr(service.price_npr)} · {formatDuration(service.duration_min)}
+            {service.buffer_min > 0 && ` + ${service.buffer_min} min buffer`}
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -197,7 +209,7 @@ export function ServiceEditor({
   performers: Record<string, number>;
 }) {
   const categories = [...new Set(services.map((s) => s.category).filter(Boolean))] as string[];
-  const empty: Draft = { name: "", category: "", description: "", price: "", duration: "30" };
+  const empty: Draft = { name: "", category: "", description: "", price: "", duration: "30", buffer: "0" };
   const [draft, setDraft] = useState(empty);
   const [tried, setTried] = useState(false);
   const [added, setAdded] = useState<string | null>(null);

@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-test/
 /out/
 
 # production
@@ -43,3 +44,6 @@ next-env.d.ts
 # serwist (generated at build time)
 public/sw*
 public/swe-worker*
+
+# database backups (npm run backup); keep them off GitHub
+/backups/

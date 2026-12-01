@@ -2,11 +2,12 @@
 
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Confirmation } from "@/app/(site)/book/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { addDays, formatDateLong, formatTime } from "@/lib/booking";
 import { brand } from "@/lib/content";
+import { formatBs } from "@/lib/nepali-date";
 import { stagger } from "@/lib/motion";
 import { formatDuration, formatNpr } from "@/lib/services";
 
@@ -34,7 +35,7 @@ function downloadCalendarFile(c: Confirmation) {
     `DTEND:${toUtcStamp(c.date, c.time, c.duration_min)}`,
     `SUMMARY:${c.service_name} at ${brand.name}`,
     `LOCATION:${brand.addressOneLine.replaceAll(",", "\\,")}`,
-    `DESCRIPTION:Booking reference ${c.reference}\\n${c.items
+    `DESCRIPTION:Booking reference ${c.reference}\\nChange or cancel: ${manageUrl(c)}\\n${c.items
       .map((i) => `${formatTime(i.start)} ${i.service_name} with ${i.staff_name}`)
       .join("\\n")
       .replaceAll(",", "\\,")}`,
@@ -47,6 +48,40 @@ function downloadCalendarFile(c: Confirmation) {
   link.download = `de-lavandis-${c.reference}.ics`;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** The customer's private link to cancel or move this booking. */
+export const manageUrl = (c: Confirmation) =>
+  typeof window === "undefined" ? `/manage/${c.manage_token}` : `${window.location.origin}/manage/${c.manage_token}`;
+
+function ManageLink({ c }: { c: Confirmation }) {
+  const [copied, setCopied] = useState(false);
+  const url = manageUrl(c);
+  return (
+    <section aria-label="Change or cancel" className="enter mt-10 max-w-3xl border-l-2 border-champagne bg-warm-white p-6" style={stagger(7)}>
+      <h2 className="title">Need to change it?</h2>
+      <p className="meta mt-1">
+        Keep this private link. It lets you cancel or move this booking until a little before it starts. Anyone with the link can change your booking, so don&apos;t share it.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <a href={url} className="link-line break-all text-sm" data-manage-link>{url}</a>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Copied" : "Copy link"}
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 export function BookingConfirmation({ confirmation: c }: { confirmation: Confirmation }) {
@@ -62,17 +97,20 @@ export function BookingConfirmation({ confirmation: c }: { confirmation: Confirm
       </svg>
       <p className="label-sm enter mt-8" style={stagger(2)}>Booking reference {c.reference}</p>
       <h1 ref={heading} tabIndex={-1} className="display-xl enter-headline mt-6 max-w-[12ch] outline-none" style={stagger(3)}>
-        You&apos;re booked.
+        {c.replaces ? "Your booking has moved." : <>You&apos;re booked.</>}
       </h1>
       <p className="lede enter mt-8 max-w-[46ch]" style={stagger(5)}>
-        We look forward to seeing you. Please arrive a few minutes early, and quote your
-        reference if you need to change anything.
+        {c.replaces ? (
+          <>Your earlier booking, {c.replaces}, is cancelled. This is your new booking and reference.</>
+        ) : (
+          <>We look forward to seeing you. Please arrive a few minutes early, and quote your reference if you need to change anything.</>
+        )}
       </p>
 
       {/* One piece: the hairline grid behind the cells must never show on its own. */}
       <dl className="enter mt-14 grid max-w-3xl gap-px border border-line bg-line sm:grid-cols-2" style={stagger(6)}>
         {[
-          ["When", `${formatDateLong(c.date)}, ${formatTime(c.time)} – ${formatTime(c.end_time)}`],
+          ["When", `${formatDateLong(c.date)} (${formatBs(c.date)}), ${formatTime(c.time)} – ${formatTime(c.end_time)}`],
           [c.items.length > 1 ? "Total length" : "Length", formatDuration(c.duration_min)],
           [c.items.length > 1 ? "Total price" : "Price", `${formatNpr(c.price_npr)}, paid at the salon`],
           ["Treatments", String(c.items.length)],
@@ -101,6 +139,8 @@ export function BookingConfirmation({ confirmation: c }: { confirmation: Confirm
           ))}
         </ol>
       </section>
+
+      {c.manage_token && <ManageLink c={c} />}
 
       <div className="enter mt-10 flex flex-wrap gap-4" style={stagger(8)}>
         <Button variant="outline" onClick={() => downloadCalendarFile(c)}>

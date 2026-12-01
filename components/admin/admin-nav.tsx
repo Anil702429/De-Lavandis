@@ -1,26 +1,28 @@
 "use client";
 
-import { CalendarDays, LayoutGrid, Settings, Sparkles, Users } from "lucide-react";
+import { CalendarDays, CalendarRange, LayoutGrid, Settings, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const items = [
-  { href: "/admin", label: "Overview", icon: LayoutGrid },
-  { href: "/admin/bookings", label: "Bookings", icon: CalendarDays },
-  { href: "/admin/services", label: "Services", icon: Sparkles },
-  { href: "/admin/staff", label: "Staff", icon: Users },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin", label: "Overview", icon: LayoutGrid, ownerOnly: false },
+  { href: "/admin/bookings", label: "Bookings", icon: CalendarDays, ownerOnly: false },
+  { href: "/admin/calendar", label: "Calendar", icon: CalendarRange, ownerOnly: false },
+  { href: "/admin/services", label: "Services", icon: Sparkles, ownerOnly: true },
+  { href: "/admin/staff", label: "Staff", icon: Users, ownerOnly: true },
+  { href: "/admin/settings", label: "Settings", icon: Settings, ownerOnly: true },
 ];
 
-export function AdminNav() {
+export function AdminNav({ isOwner }: { isOwner: boolean }) {
   const pathname = usePathname();
+  const visible = items.filter((item) => isOwner || !item.ownerOnly);
 
   return (
     <nav aria-label="Dashboard">
-      {/* Phones: all five tabs in one row, icon above label, nothing hidden off-screen. */}
-      <ul className="grid grid-cols-5 gap-1 lg:flex lg:flex-col">
-        {items.map(({ href, label, icon: Icon }) => {
+      {/* Phones: every tab in one row, icon above label, nothing hidden off-screen. */}
+      <ul className={cn("grid gap-1 lg:flex lg:flex-col", visible.length === 6 ? "grid-cols-6" : "grid-cols-3")}>
+        {visible.map(({ href, label, icon: Icon }) => {
           const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
           return (
             <li key={href}>

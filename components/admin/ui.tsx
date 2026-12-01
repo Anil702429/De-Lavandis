@@ -67,6 +67,11 @@ export function DemoTag() {
   );
 }
 
+/** Shown on owner-only pages to staff accounts. The server actions enforce the same rule. */
+export function OwnerOnly({ what }: { what: string }) {
+  return <Notice>Only an owner can manage {what}. Ask an owner if something here needs changing.</Notice>;
+}
+
 export function Notice({ children }: { children: React.ReactNode }) {
   return <p className="max-w-prose border-l-2 border-champagne bg-warm-white px-5 py-4 text-ink-muted">{children}</p>;
 }
